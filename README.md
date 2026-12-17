@@ -1,4 +1,4 @@
-# PET SHOP EMPIRE V0.3 · Hands-on checkout and stocking preview
+# PET SHOP EMPIRE V0.3B · Employee hiring and automation
 
 Start with ₱15,000, 20 gems and an empty neighborhood shop. Name it, arrange the aisles and open for customers. Your first business day begins at 6 AM.
 
@@ -11,7 +11,21 @@ Tap a floor tile to walk. Drag to pan, pinch to zoom and use the crosshair to re
 - **Checkout** · Tap Till to walk behind the counter. Scan each unit, confirm the simulated card charge or select the exact peso change. Clear corrects a mistake. A scanned sale stays pending when you exit. Return to finish payment before ending the day.
 - **Queues** · Visitors approach from the sidewalk and can leave without buying. Counter upgrades add patience time for manual service.
 
-This preview focuses on the first two V0.3 milestones. It retains V0.2 expansion and has no employee automation, cleaning or security tasks, upper-floor businesses, monetization or music. The basement is a separate 3D pickup view. Stock is pooled per product. Shoppers may still intersect on shared paths.
+## Managing employees
+
+After the tutorial, tap **Team**. Hiring is optional. Hire a worker and assign a job separately. Tap the shift and break buttons to cycle through full-day, morning or afternoon shifts and 30-minute breaks. Unassign a register to take over manually. An employee waits if you already have that register open.
+
+| Unlock | Hire | Fee | Daily wage |
+| --- | --- | ---: | ---: |
+| Level 3 | Cashier | ₱750 | ₱180 |
+| Level 5 | Second cashier | ₱1,100 | ₱220 |
+| Level 8 | Stocker | ₱1,500 | ₱250 |
+
+Build the express counter separately. Either cashier can run either register. Tap its marker for manual service. Express accepts up to five units. The stocker collects up to eight units per trip from received B1 stock. Receive deliveries yourself first.
+
+The first active shift costs a full day's wage per role. Workers wait if cash is short. Breaks and reassignment do not charge again. Late shifts finish remaining visits after 9 PM. Firing or interrupting a stocker returns outstanding stock to B1.
+
+The stock clerk, janitor, guard and manager are roadmap entries only. Upper-floor businesses, monetization and music are outside this preview. The basement is a separate 3D pickup view. Stock is pooled per product. Shoppers may still intersect on shared paths.
 
 ## Run locally
 
@@ -39,13 +53,13 @@ Open the printed Vite URL with the path `/pet-shop-empire/`. To try Android Chro
 - Build or rearrange fixtures before opening and after the last customer leaves. Tap a fixture or use **Build → My furniture** to move, rotate or sell it. Moving is free. Resale returns 75% of its catalog price and excess shelf stock goes back to storage.
 - Leave the entrance clear, a service tile at each display, two queue tiles facing the counter and space for the cashier behind it. The floor planner and shoppers use the same grid. Routes are rebuilt for the new layout on opening.
 - Displays share inventory by product category. Checkout is limited to one counter. Sell the current model to switch. Funds for missing essential fixtures are reserved. If a stocked display is unaffordable, a free emergency sample can restart sales.
-- A new shop has 24 storage slots. Each rack adds 24. Decorate with lamps, planters and a puppy bed. Level 2 unlocks pet accessories and the first upgrade tier. Level 3 unlocks taller displays and the 22-tile east wing. Level 4 unlocks express checkout.
+- A new shop has 24 storage slots. Each rack adds 24. Decorate with lamps, planters and a puppy bed. Level 2 unlocks pet accessories and the first upgrade tier. Level 3 unlocks taller displays and the 22-tile east wing. Level 5 unlocks express checkout.
 - Each sale grants 20 XP and raises satisfaction by two points. A lost sale costs eight points. Higher satisfaction increases arrivals. Leveling grants two gems. Claim milestone rewards in **Missions**.
 - **Settings → Battery saver** reduces rendering resolution and frame rate for slower devices. **Replay tutorial** runs a separate practice shop. Return through Settings or finish practice by opening the doors.
 
 ## Daily accounting
 
-Gross profit equals sales minus cost of products sold. Net profit subtracts operating expenses from gross profit. Rent and utilities cost ₱180 plus ₱5 per placed fixture at closing, capped at the available unreserved cash. The report shows closing satisfaction, visitors served and lost, daily XP, and a separate cash reconciliation.
+Gross profit equals sales minus cost of products sold. Net profit subtracts operating expenses, hiring fees and wages from gross profit. Rent and utilities cost ₱180 plus ₱5 per placed fixture at closing, capped at the available unreserved cash. The report shows closing satisfaction, visitors served and lost, daily XP, and a separate cash reconciliation.
 
 Buying stock reduces cash immediately. Its peso cost enters profit only when the product sells. Peso-funded units are consumed before gem-funded or free units, which have zero peso cost. Furniture, upgrades, expansion, resale and mission rewards appear in cash movement. Renovations after closing update the current day's cash totals until you sleep.
 

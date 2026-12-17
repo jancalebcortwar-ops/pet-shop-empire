@@ -586,3 +586,20 @@ body:not(.menu) #menu,
 #toast {
   z-index: 4;
 }
+#team {
+  position: absolute;
+  right: max(3%, calc(50% - 250px));
+  top: 169px;
+  padding: 0 12px;
+  height: 42px;
+  color: #125575;
+}
+.working #team {
+  display: none;
+}
+@media (min-width: 760px) {
+  #team {
+    top: 62px;
+    right: 24px;
+  }
+}

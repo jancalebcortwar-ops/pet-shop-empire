@@ -90,7 +90,7 @@ function trading(random = () => 0) {
 
 test('tutorial waits for each action, supports resume and requires manual opening', () => {
   const s = tutorial()
-  const game = new Simulation(s)
+  const game = new Simulation(s, undefined, () => 0.5)
   assert.ok(!game.add(0))
   run(game, 15)
   assert.equal(s.minutes, 480)

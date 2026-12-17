@@ -1,3 +1,4 @@
+import { roles, shifts, tillFor, onDuty } from './staff.js'
 import { icon } from './icons.js'
 import {
   products,
@@ -35,7 +36,7 @@ function improve(s, i) {
   if (!owned) return wide('Build', 'Build first', 'plain')
   const desc =
     i === 3
-      ? `Queue patience · +${Math.round((3.5-checkTime(s))*15)}s`
+      ? `Queue patience · +${Math.round((3.5 - checkTime(s)) * 15)}s`
       : `${capacity(s, i)} slots · ${money(price(s, i))} per sale`
   return (
     tip(desc) +
@@ -77,7 +78,7 @@ function catalogPanel(s) {
     const info = d.slots
       ? d.slots + 4 * s.upgrades[d.item] + ' slots · ' + products[d.item].name
       : d.till
-        ? '1 cashier · ' + (type === 'express' ? '35% faster' : 'standard speed')
+        ? '1 cashier · ' + (type === 'express' ? '5 items max' : 'standard speed')
         : d.storage
           ? '+' + d.storage + ' storage slots'
           : type === 'lamp'
@@ -86,8 +87,8 @@ function catalogPanel(s) {
     const reason =
       s.level < d.level
         ? 'Level ' + d.level
-        : d.till && counterOf(s)
-          ? 'One till'
+        : d.till && tillFor(s, type)
+          ? 'Owned'
           : locked
             ? 'Closed only'
             : ''
@@ -113,6 +114,8 @@ function reportPanel(s) {
         row('Cost of goods sold', money(d.cogs)) +
         row('Gross profit', money(d.gross)) +
         row('Rent & utilities', money(d.expenses)) +
+        row('Wages', money(d.wages)) +
+        row('Hiring fees', money(d.hiring)) +
         row('XP earned', '+' + d.xp),
     ) +
     card(
@@ -122,6 +125,7 @@ function reportPanel(s) {
         row('Supplies', money(-d.supplies)) +
         row('Furniture, upgrades & expansion', money(-d.capital)) +
         row('Rent & utilities', money(-d.expenses)) +
+        row('Payroll & hiring', money(-d.wages - d.hiring)) +
         row('Resale & mission rewards', money(d.resale + d.rewards)) +
         row('Net cash change', money(d.change)) +
         row('Current cash', money(s.cash)) +
@@ -163,6 +167,65 @@ export function panel(name, s, ctx) {
         'Starting a new game replaces your current business and progress on this device. This cannot be undone.',
       ) +
       `<div class="actions">${button('close', 'Cancel', false, 'plain')}${button('replace', 'Replace save', false, 'red')}</div>`
+  } else if (name === 'Team') {
+    title = 'Employees'
+    const clock = (m) => String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0')
+    body =
+      tip(
+        'Assign each hire to start work. Pay is charged on the first working shift each day. Tap shifts and breaks to change them.',
+      ) +
+      row('Available cash', money(s.cash)) +
+      roles
+        .map(([label, level, fee, wage], id) => {
+          const e = s.staff.find((a) => a.id === id)
+          const control = (a, t, disabled = false, style = 'blue') =>
+            wide('staff:' + id + ':' + a, t, style, disabled)
+          const heading = label + '<small>Lv ' + level + '</small>'
+          if (!fee) return card(heading, tip('Future role'))
+          let content = tip(money(fee) + ' hire · ' + money(wage) + ' / day')
+          if (!e)
+            return card(
+              heading,
+              content +
+                control(
+                  'hire',
+                  s.level < level ? 'Level ' + level : 'Hire',
+                  s.level < level || s.cash - fee < minimumCash(s),
+                ),
+            )
+          const status = !e.job
+            ? 'Unassigned'
+            : !onDuty(s, e)
+              ? 'Off duty / break'
+              : !s.daily.paid.includes(id) && s.cash < wage
+                ? 'Waiting for wages'
+                : 'On duty'
+          content += row(e.job || 'Standby', status)
+          for (const job of id === 2 ? ['stock'] : ['till', 'express']) {
+            const unavailable = job !== 'stock' && !tillFor(s, job)
+            const taken = s.staff.some((a) => a !== e && a.job === job)
+            content += control(
+              e.job === job ? 'off' : job,
+              e.job === job
+                ? 'Unassign ' + job
+                : unavailable
+                  ? 'Build ' + job
+                  : taken
+                    ? 'Assigned elsewhere'
+                    : 'Assign ' + job,
+              e.job !== job && (taken || unavailable),
+              e.job === job ? 'plain' : 'blue',
+            )
+          }
+          return card(
+            heading,
+            content +
+              control('shift', 'Shift ' + shifts[e.shift].map(clock).join(' – '), false, 'plain') +
+              control('break', 'Break ' + clock(e.breakAt) + ' · 30 min', false, 'plain') +
+              control('fire', 'Fire ' + label, false, 'red'),
+          )
+        })
+        .join('')
   } else if (name === 'Settings') {
     body =
       card(

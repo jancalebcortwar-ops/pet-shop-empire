@@ -31,6 +31,7 @@ export function jobs(s, world, getGame, changed, ui) {
   }
   function close() {
     mode = ''
+    if (getGame()) getGame().manual = null
     world.exit()
     document.body.classList.remove('working')
     panel.hidden = true
@@ -46,9 +47,15 @@ export function jobs(s, world, getGame, changed, ui) {
     if (!f) return
     close()
     const def = catalog[f.type]
-    if (!world.visit(s, f, () => show(def.till ? 'POS' : String(def.item))))
+    if (def.till) {
+      if (s.staff.some((e) => e.job === f.type && e.stage !== 'off'))
+        return ui.notify('Staffed · Unassign in Team to take over')
+      getGame().manual = f.type
+    }
+    if (!world.visit(s, f, () => show(def.till ? 'POS' : String(def.item)))) {
+      close()
       ui.notify('No route · recenter and retry')
-    else ui.notify('Walking to ' + def.name)
+    } else ui.notify('Walking to ' + def.name)
   }
   function draw() {
     const game = getGame(),
@@ -60,13 +67,13 @@ export function jobs(s, world, getGame, changed, ui) {
     markers.hidden = !!mode || !!s.draft || s.step !== 'done'
     if (!markers.hidden) {
       const list = s.furniture.filter((f) => catalog[f.type].slots || catalog[f.type].till)
-      const key = [list.map((f) => f.id), ...s.stock, game.queue.length].join()
+      const key = [list.map((f) => f.id), ...s.stock, ...list.map((f) => game.line(f.type).length)].join()
       if (key !== signature) {
         signature = key
         markers.innerHTML = list
           .map((f) => {
             const d = catalog[f.type],
-              n = d.till ? game.queue.length : s.stock[d.item]
+              n = d.till ? game.line(f.type).length : s.stock[d.item]
             const color = d.till ? (n ? 'red' : 'green') : !n ? 'red' : n < 3 ? 'orange' : 'green'
             return (
               '<button class="' +
@@ -74,7 +81,7 @@ export function jobs(s, world, getGame, changed, ui) {
               '" data-job="visit:' +
               f.id +
               '">' +
-              (d.till ? 'Till ' : '') +
+              (d.till ? (f.type === 'express' ? 'Fast ' : 'Till ') : '') +
               n +
               '</button>'
             )
@@ -104,7 +111,7 @@ export function jobs(s, world, getGame, changed, ui) {
     if (!mode) return
     let html = ''
     if (mode === 'POS') {
-      html = '<strong>Checkout · ' + game.queue.length + ' waiting</strong>'
+      html = '<strong>Checkout · ' + game.line(game.manual).length + ' waiting</strong>'
       if (!p) html += ' Waiting for a shopper…'
       else {
         html += ' · ' + products[p.item].name + '<br>'
@@ -164,9 +171,15 @@ export function jobs(s, world, getGame, changed, ui) {
       return
     }
     if (a === 'B1') return show('B1')
-    if (a === 'till') return visit(counterOf(s))
+    if (a === 'till') {
+      const game = getGame()
+      const available = s.furniture.filter(
+        (f) => catalog[f.type].till && !s.staff.some((e) => e.job === f.type && e.stage !== 'off'),
+      )
+      return visit(available.find((f) => game.head(f.type)) ?? available[0] ?? counterOf(s))
+    }
     if (a === 'take') return visit(s.furniture.find((f) => catalog[f.type].item === i))
-    if (a === 'collect') collect(s, i)
+    if (a === 'collect' && !collect(s, i)) ui.notify('Stocker already assigned')
     if (a === 'return' && s.box) {
       s.reserve[s.box.i] += s.box.n
       s.paidReserve[s.box.i] += s.box.paid

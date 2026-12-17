@@ -1,3 +1,4 @@
+import { work, onDuty, resetWorker, tillFor } from './staff.js'
 import {
   catalog,
   minimumCash,
@@ -58,6 +59,9 @@ export const startTime = 360,
 function daily(cash) {
   return {
     opening: cash,
+    wages: 0,
+    hiring: 0,
+    paid: [],
     revenue: 0,
     cogs: 0,
     expenses: 0,
@@ -74,11 +78,18 @@ function daily(cash) {
 export function report(s) {
   const d = s.daily
   const gross = d.revenue - d.cogs
-  return { ...d, gross, net: gross - d.expenses, change: s.cash - d.opening, satisfaction: s.satisfaction }
+  return {
+    ...d,
+    gross,
+    net: gross - d.expenses - d.wages - d.hiring,
+    change: s.cash - d.opening,
+    satisfaction: s.satisfaction,
+  }
 }
 export function initial(name = 'Pet Shop') {
   return {
     version: 3,
+    staff: [],
     deliveries: [],
     box: null,
     name,
@@ -117,7 +128,7 @@ export function begin(s, type, id = 0) {
   if (!Object.hasOwn(catalog, type) || !renovating(s) || s.draft || !allowed(s, 'select:' + type))
     return false
   const def = catalog[type]
-  if (!id && (s.level < def.level || s.cash < def.price || (def.till && counterOf(s)))) return false
+  if (!id && (s.level < def.level || s.cash < def.price || (def.till && tillFor(s, type)))) return false
   const old = s.furniture.find((f) => f.id === id && f.type === type)
   if (id && !old) return false
   s.draft = id ? { ...old } : suggest(s, { type, id })
@@ -191,7 +202,12 @@ export function expand(s) {
 }
 
 export function occupied(s) {
-  return total(s.reserve) + (s.box?.n || 0) + (s.deliveries || []).filter((o) => !o.received).length * 4
+  return (
+    (s.staff.find((e) => e.box)?.box.n || 0) +
+    total(s.reserve) +
+    (s.box?.n || 0) +
+    (s.deliveries || []).filter((o) => !o.received).length * 4
+  )
 }
 export function receive(s) {
   let n = 0
@@ -205,7 +221,7 @@ export function receive(s) {
   return n
 }
 export function collect(s, i) {
-  if (s.box || !allowed(s, 'refill:' + i)) return false
+  if (s.staff.some((e) => e.target === i) || s.box || !allowed(s, 'refill:' + i)) return false
   const n = Math.min(s.reserve[i], capacity(s, i) - s.stock[i])
   if (!n) return false
   const paid = Math.min(n, s.paidReserve[i])
@@ -233,6 +249,7 @@ export const needsSample = (s) =>
   s.step === 'done' &&
   s.furniture.some((f) => catalog[f.type].slots) &&
   !s.box &&
+  !s.staff.some((e) => e.box) &&
   !s.deliveries.some((o) => !o.received) &&
   total(s.stock) === 0 &&
   !products.some(
@@ -365,7 +382,7 @@ export class Simulation {
       item: catalog[f.type].item,
       x: 23,
       speed: 1.9 + this.random() * 0.55,
-      patience: 75 + this.random() * 50 + Math.round((3.5-checkTime(s))*15),
+      patience: 75 + this.random() * 50 + Math.round((3.5 - checkTime(s)) * 15),
       method: this.random() < 0.5 ? 'cash' : 'card',
       z: 7.12,
       budget: item === undefined ? 150 + Math.floor(this.random() * 500) : 1000,
@@ -384,12 +401,33 @@ export class Simulation {
     p.phase = 'leave'
     p.route = [...this.map.path(tile(p), entrance), ...pavement]
   }
-  get customer() {
-    const p = this.people.find((a) => a.id === this.queue[0])
+  space(i) {
+    return capacity(this.s, i) - this.s.stock[i]
+  }
+  line(lane) {
+    return this.queue.filter((id) => this.people.find((p) => p.id === id)?.lane === lane)
+  }
+  head(lane) {
+    const p = this.people.find((a) => a.id === this.line(lane)[0])
     return p?.ready ? p : null
   }
-  scan() {
-    const p = this.customer
+  get customer() {
+    return this.head(this.manual || counterOf(this.s)?.type)
+  }
+  owns(lane, worker) {
+    if (!worker) return !this.s.staff.some((e) => e.job === lane && e.stage !== 'off') || this.manual === lane
+    return (
+      this.manual !== lane &&
+      this.s.staff.includes(worker) &&
+      worker.job === lane &&
+      worker.stage === 'checkout' &&
+      !worker.route.length &&
+      onDuty(this.s, worker)
+    )
+  }
+  scan(lane = this.manual || counterOf(this.s)?.type, worker) {
+    if (!this.owns(lane, worker)) return false
+    const p = this.head(lane)
     if (!p || (p.scans || 0) >= (p.units || 1)) return false
     p.scans = (p.scans || 0) + 1
     p.scanned = (p.scanned || 0) + price(this.s, p.item)
@@ -397,8 +435,9 @@ export class Simulation {
     this.emit('scan')
     return true
   }
-  pay(method, change = 0) {
-    const p = this.customer
+  pay(method, change = 0, lane = this.manual || counterOf(this.s)?.type, worker) {
+    if (!this.owns(lane, worker)) return false
+    const p = this.head(lane)
     if (
       !p?.scanned ||
       p.scans !== (p.units || 1) ||
@@ -421,7 +460,7 @@ export class Simulation {
     d.served++
     d.xp += 20
     s.satisfaction = Math.min(100, s.satisfaction + 2)
-    this.queue.shift()
+    this.queue.splice(this.queue.indexOf(p.id), 1)
     this.leave(p)
     // Publish only after the entire transaction, including the exit route, is savable.
     if (s.xp >= needed(s)) {
@@ -485,26 +524,38 @@ export class Simulation {
         this.leave(p)
         this.emit('empty', p.item, p)
       } else {
+        const lanes = ['till', 'express'].filter(
+          (l) => this.map.lanes[l] && (l !== 'express' || p.units <= 5),
+        )
+        if (!lanes.length) {
+          this.leave(p)
+          s.daily.lost++
+          return
+        }
+        const cost = (l) =>
+          this.line(l).length +
+          (this.manual === l || s.staff.some((e) => e.job === l && e.stage !== 'off') ? 0 : 8)
+        p.lane = lanes.sort((a, b) => cost(a) - cost(b))[0]
         p.phase = 'queue'
         this.queue.push(p.id)
       }
     } else if (p.phase === 'queue') {
-      const index = this.queue.indexOf(p.id)
-      const spot = this.map.queue[index]
+      const index = this.line(p.lane).indexOf(p.id)
+      const spot = this.map.lanes[p.lane][index]
       if (spot[0] !== p.x || spot[1] !== p.z) {
         p.route = this.map.path(tile(p), spot)
         return
       }
-      p.angle = (counterOf(s).r * Math.PI) / 2
+      p.angle = (tillFor(s, p.lane).r * Math.PI) / 2
       if (index === 0) {
         if (!p.ready) {
           p.ready = true
           p.method ??= 'card'
-          this.emit('waiting')
+          if (!s.staff.some((e) => e.job === p.lane && e.stage !== 'off')) this.emit('waiting')
         }
       }
       if (!p.scanned && (p.patience = (p.patience ?? 100) - dt) <= 0) {
-        this.queue.splice(index, 1)
+        this.queue.splice(this.queue.indexOf(p.id), 1)
         this.leave(p)
         s.daily.lost++
         s.satisfaction = Math.max(0, s.satisfaction - 5)
@@ -533,6 +584,7 @@ export class Simulation {
         s.spawnIn = 6 + (100 - s.satisfaction) * 0.04 + this.random() * 15
       }
     }
+    work(this, dt)
     for (const p of this.people) this.follow(p, dt)
     s.people = this.people.filter((p) => !p.done)
     if (s.status === 'closing' && !this.people.length) {
@@ -540,6 +592,7 @@ export class Simulation {
       const expense = Math.min(Math.max(0, s.cash - minimumCash(s)), 180 + 5 * s.furniture.length)
       s.cash -= expense
       s.daily.expenses = expense
+      for (const e of s.staff) resetWorker(s, e)
       s.status = 'report'
       this.emit('report')
     }

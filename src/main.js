@@ -30,8 +30,10 @@ async function start() {
         ctx.playing &&
         state.step === 'done' &&
         !document.body.classList.contains('working')
-      )
+      ) {
+        if (game.manual) work.close()
         world.walk(state, [x, z])
+      }
       if (state.draft && !sheet.open && ctx.playing) {
         Object.assign(state.draft, { x, z })
         changed()
@@ -69,7 +71,7 @@ async function start() {
     if (type === 'left') ui.notify('Shopper ran out of patience')
     if (type === 'report') work.close()
     if (type === 'sale') {
-      const { x, z } = counterOf(state)
+      const { x, z } = state.furniture.find((f) => f.type === p.lane) ?? counterOf(state)
       world.sparkle(x, z)
       float(x, 2.8, z, '+₱' + n + '  ·  +20 XP')
     } else if (type === 'empty') {

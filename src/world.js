@@ -68,6 +68,11 @@ export function createWorld(canvas, select, tile, gesture) {
   const guideMarker = document.querySelector('#pointer')
   const characters = new Map()
   const packets = [0, 1, 2].map((i) => packet(scene, i).removeFromParent())
+  const employees = [1, 3, 5].map((i) => {
+    const g = actor(scene, i)
+    g.add(packets[0].clone())
+    return g
+  })
   const cashier = actor(scene, 0)
   const player = { x: -1, z: 4, angle: Math.PI, walk: 0, route: [] }
   const carried = packet(cashier, 0)
@@ -125,6 +130,7 @@ export function createWorld(canvas, select, tile, gesture) {
     arrived = callback
     return true
   }
+  let retreat
   function visit(s, f, callback) {
     const end = catalog[f.type].till ? staffTile(f) : service(f)
     const done = () => {
@@ -136,6 +142,7 @@ export function createWorld(canvas, select, tile, gesture) {
     if (!catalog[f.type].till) return walk(s, end, done)
     for (const [dx, dz] of directions) {
       if (walk(s, [end[0] + dx, end[1] + dz], done)) {
+        retreat = [end[0] + dx, end[1] + dz]
         player.route.push(end)
         return true
       }
@@ -360,7 +367,17 @@ export function createWorld(canvas, select, tile, gesture) {
       pose(characters.get(p), p, time)
       if (Math.abs(p.z - 5.5) < 1.46 && Math.abs(p.x + 0.65) < 1.85) open = true
     }
-    const till = counterOf(game.s)
+    for (const [id, g] of employees.entries()) {
+      const e = game.s.staff.find((e) => e.id === id)
+      const downstairs = ['b1', 'pickup', 'carry'].includes(e?.stage)
+      g.visible = !!e && e.stage !== 'off' && downstairs === below && game.manual !== e.job
+      if (!g.visible) continue
+      pose(g, { ...e, phase: e.box ? 'carry' : '' }, time)
+      if (downstairs) g.position.y = 32
+      if (e.stage === 'checkout' && !e.moving && game.head(e.job))
+        g.children[3].rotation.x = -1 + Math.sin(time * 7) * 0.4
+    }
+    const till = game.s.furniture.find((f) => f.type === game.manual) ?? counterOf(game.s)
     const next = player.route[0]
     player.moving = !!next
     if (next) {
@@ -409,7 +426,8 @@ export function createWorld(canvas, select, tile, gesture) {
       guideMarker.style.left = x + 'px'
       guideMarker.style.top = y + 'px'
     }
-    cashier.children[3].rotation.x = game.queue.length ? -0.8 + Math.sin(time * 7) * 0.3 : 0
+    if (!game.s.box && game.manual)
+      cashier.children[3].rotation.x = game.line(game.manual).length ? -0.8 + Math.sin(time * 7) * 0.3 : 0
     doors.forEach((g, i) => {
       g.position.x = T.MathUtils.damp(g.position.x, -0.65 + (i ? 1 : -1) * (open ? 1.94 : 0.7), 12, dt)
     })
@@ -516,8 +534,8 @@ export function createWorld(canvas, select, tile, gesture) {
       station = null
     },
     exit() {
-      focus = station = arrived = null
-      player.route = []
+      player.route = station && retreat ? [retreat] : []
+      retreat = focus = station = arrived = null
     },
 
     graphics: (eco) => {
