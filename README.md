@@ -1,37 +1,52 @@
-# PET SHOP EMPIRE · Business Simulator V0.1
+# PET SHOP EMPIRE V0.2 · Build Your Own Business
 
-Run a neighborhood pet shop in a mobile-first, isometric Three.js game. Start at level 1 with **₱5,000**, **20 gems**, eight items on each shelf and four more of each product in the stockroom.
+Start with ₱15,000, 20 gems and an empty neighborhood shop. Name it, arrange the aisles and open for customers. Your first business day begins at 6 AM.
 
-<img src="docs/gameplay.jpg" alt="Customers carrying products to checkout in the cutaway shop" width="320">
+<img src="docs/menu.jpg" alt="Main menu" width="29%"> <img src="docs/build.jpg" alt="Placing the first dog food shelf" width="29%"> <img src="docs/gameplay.jpg" alt="Trading with customers in the shop" width="29%">
 
 ## Run locally
 
-Use Node.js 24 and npm. From the repository root, run the following commands.
+Use Node.js 24, npm and a browser with WebGL 2. From the repository root, run these commands.
 
 ```sh
 npm ci
 npm run dev
 ```
 
-Open the Vite URL with the path `/pet-shop-empire/`. For a phone on the same trusted network, use `npm run dev -- --host` and open the printed network address. Use a current browser with WebGL 2 enabled. Portrait Chrome on Android is the target. No backend, accounts, API keys or paid assets are required.
+Open the printed Vite URL with the path `/pet-shop-empire/`. To try Android Chrome on the same trusted Wi-Fi network, run `npm run dev -- --host` and open the network address. Portrait orientation is recommended. All models are procedural and the font is bundled locally. No server-side account, keys or paid assets are required.
 
-## Play
+## First day
 
-- Drag to pan. Pinch or use the mouse wheel to zoom. Tap the crosshair to center the shop.
-- Customers choose a shelf, pick up a product and join the checkout line. Stock is reserved on pickup. Checkout deducts one item and awards pesos and 20 XP. Each level earns two gems.
-- **Shop** orders packs of four into the stockroom for pesos or gems. **Inventory** moves supplies onto shelves. Tap a shelf to manage it directly or tap the delivery boxes for inventory.
-- **Upgrades** adds shelf space, increases prices and speeds up checkout. Tap the register to upgrade it directly. Each fixture has three upgrades.
-- **Missions** awards cash and gems for milestones. Tap the objective above the bottom buttons to see progress or claim rewards.
-- Empty shelves cost eight satisfaction points. Sales restore two points. Higher satisfaction brings customers more frequently. If you run out of all stock and cannot afford a pack, collect the free supplier sample in Shop and restock dog food.
-- The clock runs at four in-game minutes per simulation second. The shop stays open through the night. Time pauses when the page is hidden.
+1. Choose **New Game** and enter a shop name. Use **Settings → Rename store** later to update your 3D sign.
+2. Follow the guide. Drag to pan, pinch or scroll to zoom and tap the crosshair to recenter. The guided camera buttons are alternatives for one-handed play.
+3. Use **Build** to place a dog food shelf, a cat food shelf and a register. Tap a floor tile and rotate the preview. Green means the spot is usable. Red shows a conflict. **Suggest** finds a free spot. Only **Place** charges you.
+4. Order both foods in **Shop** and transfer the supplies to your displays in **Inventory**. The first fixtures and stock cost ₱4,720 together. That leaves ₱10,280.
+5. Skip preparation to 8 AM and tap **Open shop**. The clock pauses during the guide, placement, dialogs and hidden tabs. During play it runs at four game minutes per second at 1×. Use the speed button for 4×.
+6. Watch for the inventory alert. Keep ordering and restocking throughout the day. Lunch and evening bring more visitors. Arrivals taper from 8 PM and stop at 9 PM. Customers already inside can still finish their purchases.
+7. After the last shopper leaves, review the report. Choose **Renovate** to keep managing the closed store. Reopen the report to **End Day** and sleep until 6 AM. Open manually each morning.
 
-## Saves
+## Design and progression
 
-The game uses browser localStorage under `pet-shop-empire:v1`. Sales and management actions save immediately. The clock saves periodically and when the page is hidden. Progress belongs to the current browser and origin. Clearing site data removes it. Shoppers and pending pickups restart on reload. There is no offline income or cloud sync.
+- Build or rearrange fixtures before opening and after the last customer leaves. Tap a fixture or use **Build → My furniture** to move, rotate or sell it. Moving is free. Resale returns 75% of its catalog price and excess shelf stock goes back to storage.
+- Leave the entrance clear, a service tile at each display, two queue tiles facing the counter and space for the cashier behind it. The floor planner and shoppers use the same grid. Routes are rebuilt for the new layout on opening.
+- Displays share inventory by product category. Checkout is limited to one counter. Sell the current model to switch. Funds for missing essential fixtures are reserved. If a stocked display is unaffordable, a free emergency sample can restart sales.
+- A new shop has 24 storage slots. Each rack adds 24. Decorate with lamps, planters and a puppy bed. Level 2 unlocks pet accessories and the first upgrade tier. Level 3 unlocks taller displays and the 22-tile east wing. Level 4 unlocks express checkout.
+- Each sale grants 20 XP and raises satisfaction by two points. A lost sale costs eight points. Higher satisfaction increases arrivals. Leveling grants two gems. Claim milestone rewards in **Missions**.
+- **Settings → Battery saver** reduces rendering resolution and frame rate for slower devices. **Replay tutorial** runs a separate practice shop. Return through Settings or finish practice by opening the doors.
 
-To start over, use **Settings → Reset game → Erase progress**.
+## Daily accounting
 
-## Test and build
+Gross profit equals sales minus cost of products sold. Net profit subtracts operating expenses from gross profit. Rent and utilities cost ₱180 plus ₱5 per placed fixture at closing, capped at the available unreserved cash. The report shows closing satisfaction, visitors served and lost, daily XP, and a separate cash reconciliation.
+
+Buying stock reduces cash immediately. Its peso cost enters profit only when the product sells. Peso-funded units are consumed before gem-funded or free units, which have zero peso cost. Furniture, upgrades, expansion, resale and mission rewards appear in cash movement. Renovations after closing update the current day's cash totals until you sleep.
+
+## Saves and V0.1 migration
+
+Progress is stored in localStorage on the current browser and origin. Orders, layout changes, tutorial steps, payments and rewards save immediately. Periodic and page-hide snapshots include the clock, shoppers, pending routes and checkout order. There is no offline income or cloud sync.
+
+**Continue Game** requires a valid save. V0.1 players can continue with their old balance, products, fixtures, upgrades, level, missions and clock. Their shop comes back closed with the east wing available. A new daily ledger starts at the imported balance. V0.1 did not track acquisition cost, so imported inventory uses the standard peso cost. Existing over-capacity reserves are retained. The old `pet-shop-empire:v1` entry stays untouched. V0.2 writes to `pet-shop-empire:v2` and asks before replacing a save. An unreadable save disables Continue and is not overwritten automatically.
+
+## Verification and GitHub Pages
 
 ```sh
 npm test
@@ -39,17 +54,6 @@ npm run build
 npm run preview
 ```
 
-The Node tests exercise checkout order, reservation conflicts, satisfaction, upgrade limits, supplies, bankruptcy recovery, XP, mission rewards, save validation and a full simulated day. Vite builds static files in `dist/`. Check the production preview at `/pet-shop-empire/`.
+The Node tests exercise placement, customer routes and queues, tutorial checkpoints, inventory, progression, operating hours, profitability, multi-day closing, migration and save restoration. For a browser smoke test, play the guide, reload during placement and again during checkout, then fast-forward to the report. Check that a replay leaves the business unchanged.
 
-For a browser smoke test, tap the dog food display, upgrade it, order supplies and refill it. Watch three sales, claim the first mission and reload. Check the balance, upgrade and claimed mission persist. Try drag, pinch, recenter and the reset confirmation in a disposable browser profile.
-
-## GitHub Pages
-
-In **Settings → Pages → Build and deployment**, select **GitHub Actions** as the source. The workflow in `.github/workflows/pages.yml` runs tests and builds pull requests targeting `main`. Pushes to `main` and manual runs on `main` also deploy `dist/`. The expected URL after a successful deployment is [jancalebcortwar-ops.github.io/pet-shop-empire/](https://jancalebcortwar-ops.github.io/pet-shop-empire/). The repository base path is set in `vite.config.js`.
-
-## Implementation
-
-- `src/game.js` contains the simulation and save schema. `src/main.js` connects it to the scene, browser lifecycle and local storage.
-- `src/geometry.js`, `shop.js`, `town.js` and `people.js` construct original procedural models. `world.js` manages the camera, picking, lighting, animation and coin effects.
-- `src/ui.js`, `icons.js` and `style.css` provide the controls and illustrated HUD. Nunito is bundled locally through Fontsource.
-- The renderer targets about 30 frames per second, caps the drawing buffer, lowers pixel density after sustained slow frames, batches static geometry, reuses character meshes and refreshes the directional shadow map when fixtures change. Customer count is capped at seven. Mobile frame rates depend on the device.
+Keep **Settings → Pages → Source** set to **GitHub Actions**. The [workflow](.github/workflows/pages.yml) tests and builds pull requests targeting `main`. A push or manual run on `main` also deploys `dist/` to [GitHub Pages](https://jancalebcortwar-ops.github.io/pet-shop-empire/). The base path is configured in `vite.config.js`.
