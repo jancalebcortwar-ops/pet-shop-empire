@@ -1,6 +1,8 @@
+import { roles, shifts, tillFor, onDuty } from './staff.js'
 import { icon } from './icons.js'
 import {
   products,
+  occupied,
   names,
   missions,
   needed,
@@ -14,7 +16,7 @@ import {
   needsSample,
   sellError,
 } from './game.js'
-import { catalog, counterOf, minimumCash, storage, total, refund, renovating, wingCost } from './layout.js'
+import { catalog, counterOf, minimumCash, storage, refund, renovating, wingCost } from './layout.js'
 import { guide } from './tutorial.js'
 export const money = (value) => (value < 0 ? '−' : '') + '₱' + Math.abs(value).toLocaleString('en-US')
 export const button = (action, text, disabled = false, style = '') =>
@@ -34,12 +36,12 @@ function improve(s, i) {
   if (!owned) return wide('Build', 'Build first', 'plain')
   const desc =
     i === 3
-      ? `Checkout time · ${Number(checkTime(s).toFixed(2))}s`
+      ? `Queue patience · +${Math.round((3.5 - checkTime(s)) * 15)}s`
       : `${capacity(s, i)} slots · ${money(price(s, i))} per sale`
   return (
     tip(desc) +
     (l < 3
-      ? `<div class="actions"><span>${i === 3 ? 'Faster service' : '+4 per shelf, +₱35'}</span>
+      ? `<div class="actions"><span>${i === 3 ? 'More patience' : '+4 per shelf, +₱35'}</span>
     ${button('upgrade:' + i, s.level < l + 2 ? 'Level ' + (l + 2) : 'Upgrade ' + money(cost), !canUpgrade(s, i))}</div>`
       : tip('Fully upgraded'))
   )
@@ -52,12 +54,12 @@ function stock(s, i) {
   return (
     tip(`On shelf <b>${n}/${max}</b> · In storage <b>${r}</b>`) +
     meter(n, max) +
-    `<div class="actions">${button('refill:' + i, n === max ? 'Shelf full' : !r ? 'No supplies' : 'Restock +' + Math.min(max - n, r), !r || n === max)}${button('Shop', 'Order', false, 'plain')}</div>`
+    `<div class="actions">${button('refill:' + i, n === max ? 'Shelf full' : !r ? 'Visit B1' : 'Restock +' + Math.min(max - n, r), n === max)}${button('Shop', 'Order', false, 'plain')}</div>`
   )
 }
 function supply(s, i) {
   const cost = products[i].cost * 4,
-    full = total(s.reserve) + 4 > storage(s)
+    full = occupied(s) + 4 > storage(s)
   return `<div class="actions">${button('buy:' + i, '+4 for ' + money(cost), full || s.cash < cost)}
     ${button('gem:' + i, '+4 for ' + icon('gems') + ' 2', s.step !== 'done' || full || s.gems < 2, 'blue')}</div>`
 }
@@ -76,7 +78,7 @@ function catalogPanel(s) {
     const info = d.slots
       ? d.slots + 4 * s.upgrades[d.item] + ' slots · ' + products[d.item].name
       : d.till
-        ? '1 cashier · ' + (type === 'express' ? '35% faster' : 'standard speed')
+        ? '1 cashier · ' + (type === 'express' ? '5 items max' : 'standard speed')
         : d.storage
           ? '+' + d.storage + ' storage slots'
           : type === 'lamp'
@@ -85,8 +87,8 @@ function catalogPanel(s) {
     const reason =
       s.level < d.level
         ? 'Level ' + d.level
-        : d.till && counterOf(s)
-          ? 'One till'
+        : d.till && tillFor(s, type)
+          ? 'Owned'
           : locked
             ? 'Closed only'
             : ''
@@ -112,6 +114,8 @@ function reportPanel(s) {
         row('Cost of goods sold', money(d.cogs)) +
         row('Gross profit', money(d.gross)) +
         row('Rent & utilities', money(d.expenses)) +
+        row('Wages', money(d.wages)) +
+        row('Hiring fees', money(d.hiring)) +
         row('XP earned', '+' + d.xp),
     ) +
     card(
@@ -121,6 +125,7 @@ function reportPanel(s) {
         row('Supplies', money(-d.supplies)) +
         row('Furniture, upgrades & expansion', money(-d.capital)) +
         row('Rent & utilities', money(-d.expenses)) +
+        row('Payroll & hiring', money(-d.wages - d.hiring)) +
         row('Resale & mission rewards', money(d.resale + d.rewards)) +
         row('Net cash change', money(d.change)) +
         row('Current cash', money(s.cash)) +
@@ -162,6 +167,65 @@ export function panel(name, s, ctx) {
         'Starting a new game replaces your current business and progress on this device. This cannot be undone.',
       ) +
       `<div class="actions">${button('close', 'Cancel', false, 'plain')}${button('replace', 'Replace save', false, 'red')}</div>`
+  } else if (name === 'Team') {
+    title = 'Employees'
+    const clock = (m) => String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0')
+    body =
+      tip(
+        'Assign each hire to start work. Pay is charged on the first working shift each day. Tap shifts and breaks to change them.',
+      ) +
+      row('Available cash', money(s.cash)) +
+      roles
+        .map(([label, level, fee, wage], id) => {
+          const e = s.staff.find((a) => a.id === id)
+          const control = (a, t, disabled = false, style = 'blue') =>
+            wide('staff:' + id + ':' + a, t, style, disabled)
+          const heading = label + '<small>Lv ' + level + '</small>'
+          if (!fee) return card(heading, tip('Future role'))
+          let content = tip(money(fee) + ' hire · ' + money(wage) + ' / day')
+          if (!e)
+            return card(
+              heading,
+              content +
+                control(
+                  'hire',
+                  s.level < level ? 'Level ' + level : 'Hire',
+                  s.level < level || s.cash - fee < minimumCash(s),
+                ),
+            )
+          const status = !e.job
+            ? 'Unassigned'
+            : !onDuty(s, e)
+              ? 'Off duty / break'
+              : !s.daily.paid.includes(id) && s.cash < wage
+                ? 'Waiting for wages'
+                : 'On duty'
+          content += row(e.job || 'Standby', status)
+          for (const job of id === 2 ? ['stock'] : ['till', 'express']) {
+            const unavailable = job !== 'stock' && !tillFor(s, job)
+            const taken = s.staff.some((a) => a !== e && a.job === job)
+            content += control(
+              e.job === job ? 'off' : job,
+              e.job === job
+                ? 'Unassign ' + job
+                : unavailable
+                  ? 'Build ' + job
+                  : taken
+                    ? 'Assigned elsewhere'
+                    : 'Assign ' + job,
+              e.job !== job && (taken || unavailable),
+              e.job === job ? 'plain' : 'blue',
+            )
+          }
+          return card(
+            heading,
+            content +
+              control('shift', 'Shift ' + shifts[e.shift].map(clock).join(' – '), false, 'plain') +
+              control('break', 'Break ' + clock(e.breakAt) + ' · 30 min', false, 'plain') +
+              control('fire', 'Fire ' + label, false, 'red'),
+          )
+        })
+        .join('')
   } else if (name === 'Settings') {
     body =
       card(
@@ -224,7 +288,7 @@ export function panel(name, s, ctx) {
       title = d.name
       if (i < 3) body += card('Inventory', stock(s, i))
       if (i !== undefined) body += card('Category upgrade · Tier ' + (s.upgrades[i] + 1), improve(s, i))
-      if (d.storage) body += tip(total(s.reserve) + ' / ' + storage(s) + ' storage slots used')
+      if (d.storage) body += tip(occupied(s) + ' / ' + storage(s) + ' storage slots used')
       const error = sellError(s, f)
       body +=
         `<div class="actions">${button('move:' + id, 'Move / rotate', !renovating(s), 'blue')}${button('Sell:' + id, 'Sell ' + money(refund(f)), !!error, 'plain')}</div>` +
@@ -232,12 +296,12 @@ export function panel(name, s, ctx) {
     }
   } else if (['Shop', 'Inventory', 'Upgrades'].includes(name)) {
     const help = {
-      Shop: money(s.cash) + ' · ' + s.gems + ' gems. Buy supplies, then refill in Inventory.',
+      Shop: money(s.cash) + ' · ' + s.gems + ' gems. Delivery takes 15 active seconds. Receive in B1.',
       Inventory: 'Keep shelves stocked to keep customers happy.',
       Upgrades: 'Upgrade all displays of a category together. New tiers unlock at levels 2, 3 and 4.',
     }
     body = tip(guide(s)?.[1] || help[name])
-    if (name !== 'Upgrades') body += row('Storage', total(s.reserve) + ' / ' + storage(s))
+    if (name !== 'Upgrades') body += row('Storage', occupied(s) + ' / ' + storage(s))
     if (needsSample(s) && name !== 'Upgrades') body += wide('sample', 'Free supplier sample · 2 units', '')
     for (const [i, text] of names.entries()) {
       if (name !== 'Upgrades' && i === 3) continue
@@ -253,7 +317,7 @@ export function panel(name, s, ctx) {
         name === 'Shop' ? supply(s, i) : name === 'Inventory' ? stock(s, i) : improve(s, i),
       )
     }
-    if (name === 'Shop' && total(s.reserve) + 4 > storage(s))
+    if (name === 'Shop' && occupied(s) + 4 > storage(s))
       body += tip('Storage full. Restock from Inventory or build a storage rack.')
     if (name === 'Shop' && !guide(s)) body += wide('Inventory', 'Open inventory')
     if (name === 'Upgrades') body += wide('Expand', 'East wing · Level 3')

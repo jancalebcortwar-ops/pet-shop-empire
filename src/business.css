@@ -498,3 +498,108 @@ body:not(.menu) #menu,
     font-size: 13px;
   }
 }
+.menu #jobs,
+.menu #station,
+.working #dock,
+.working #home,
+.working #hours,
+.working #pointer {
+  display: none !important;
+}
+#jobs,
+#station {
+  position: fixed;
+  left: 50%;
+  transform: translateX(-50%);
+  text-align: center;
+}
+#jobs {
+  top: calc(var(--top) + 166px);
+  width: max-content;
+}
+#station {
+  bottom: var(--base);
+  background: #fffcf1;
+  border: 3px solid white;
+  box-shadow: var(--lift);
+  width: min(96%, 430px);
+  padding: 11px;
+  border-radius: 23px;
+}
+#jobs button,
+#station button {
+  margin: 4px;
+  padding: 7px 11px;
+  border-radius: 15px;
+  background: #168e94;
+  color: white;
+  min-height: 43px;
+  box-shadow: 0 3px #16526a;
+  border: 2px solid white;
+  font-size: 14px;
+}
+#jobs.waiting [data-job='till'] {
+  background: #db4343;
+}
+#station button:disabled {
+  background: #8297a7;
+}
+#station [data-job='exit'] {
+  background: #526489;
+}
+@media (min-width: 760px) {
+  #jobs {
+    top: 80px;
+  }
+}
+.markers button {
+  position: fixed;
+  top: 0;
+  left: 0;
+  min-width: 35px;
+  height: 34px;
+  border-radius: 16px;
+  color: white;
+  border: 2px solid white;
+  box-shadow: 0 3px 6px #26384c55;
+  padding: 0 7px;
+  font-size: 14px;
+}
+.markers .green {
+  background: #299f64;
+}
+.markers .orange {
+  background: #da8126;
+}
+.menu .markers,
+.working .markers {
+  display: none;
+}
+#hud,
+#dock,
+#jobs,
+#station {
+  z-index: 2;
+}
+#loader,
+#menu,
+#toast {
+  z-index: 4;
+}
+#team {
+  position: absolute;
+  right: max(3%, calc(50% - 250px));
+  top: 169px;
+  padding: 0 12px;
+  height: 42px;
+  color: #125575;
+}
+.working #team {
+  display: none;
+}
+@media (min-width: 760px) {
+  #team {
+    top: 62px;
+    right: 24px;
+  }
+}

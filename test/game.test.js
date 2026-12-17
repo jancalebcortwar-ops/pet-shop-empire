@@ -7,6 +7,8 @@ import {
   price,
   order,
   refill,
+  collect,
+  receive,
   claim,
   upgrade,
   checkTime,
@@ -29,7 +31,16 @@ import { advance } from '../src/tutorial.js'
 import { restore, migrate, readSave } from '../src/saves.js'
 
 function run(game, seconds) {
-  for (let n = 0; n < seconds * 20; n++) game.update(0.05)
+  for (let n = 0; n < seconds * 20; n++) {
+    game.update(0.05)
+    if (game.customer && game.customer.wait++ >= 30) serve(game)
+  }
+}
+function serve(game) {
+  if (!game.customer) return
+  while (game.scan()) {}
+  const p = game.customer
+  game.pay(p.method, p.tender - p.scanned)
 }
 function saved(s) {
   const loaded = restore(JSON.stringify(s))
@@ -59,8 +70,10 @@ function tutorial() {
   assert.ok(!order(s, 1))
   for (const i of [0, 1]) assert.ok(order(s, i))
   assert.ok(!morning(s))
+  run(new Simulation(s), 16)
+  receive(s)
   assert.ok(!refill(s, 1))
-  for (const i of [0, 1]) assert.equal(refill(s, i), 4)
+  for (const i of [0, 1]) assert.ok(collect(s, i) && refill(s, i) === 4)
   assert.equal(s.cash, 10280)
   assert.ok(morning(s))
   assert.equal(s.minutes, 480)
@@ -77,7 +90,7 @@ function trading(random = () => 0) {
 
 test('tutorial waits for each action, supports resume and requires manual opening', () => {
   const s = tutorial()
-  const game = new Simulation(s)
+  const game = new Simulation(s, undefined, () => 0.5)
   assert.ok(!game.add(0))
   run(game, 15)
   assert.equal(s.minutes, 480)
@@ -86,7 +99,7 @@ test('tutorial waits for each action, supports resume and requires manual openin
   assert.equal(s.sales, 0)
   assert.ok(!begin(s, 'plant'))
   assert.ok(!game.open())
-  run(game, 0.5)
+  run(game, 16)
   assert.equal(game.people.length, 1)
 })
 
@@ -162,7 +175,7 @@ test('checkout is FIFO, last item cannot be sold twice and lost visits affect sa
     s = game.s
   s.stock[0] = s.paidStock[0] = 2
   for (let i = 0; i < 3; i++) game.add(0)
-  run(game, 10)
+  run(game, 21)
   assert.deepEqual(game.queue, [1, 2])
   assert.equal(s.stock[0], 2)
   assert.equal(s.satisfaction, 92)
@@ -179,7 +192,7 @@ test('9 PM stops admission, existing visits settle and exit, and the report post
     s = game.s
   game.add(0)
   game.add(1)
-  run(game, 5)
+  run(game, 14)
   s.minutes = 1259
   run(game, 1)
   assert.equal(s.status, 'closing')
@@ -232,10 +245,10 @@ test('trading hours and demand cover peak, evening taper and prep', () => {
 test('reload during payment or departure preserves visits, stock, XP and reward idempotence', () => {
   const game = trading()
   for (let i = 0; i < 3; i++) game.add(0)
-  run(game, 11)
+  run(game, 21)
   assert.ok(game.queue.length)
   const resumed = new Simulation(saved(game.s))
-  while (resumed.s.sales === 0 && resumed.s.minutes < 700) resumed.update(0.05)
+  while (resumed.s.sales === 0 && resumed.s.minutes < 700) run(resumed, 0.05)
   assert.equal(resumed.s.sales, 1)
   assert.ok(resumed.people.some((p) => p.phase === 'leave'))
   const next = new Simulation(saved(resumed.s))
@@ -282,6 +295,9 @@ test('stock returns to storage on resale, cash cost excludes gem orders, sample 
   assert.ok(begin(s, 'dog') && place(s))
   assert.ok(order(s, 0, true))
   assert.equal(s.daily.gemsSpent, 2)
+  run(new Simulation(s), 16)
+  receive(s)
+  collect(s, 0)
   assert.equal(refill(s, 0), 8)
   assert.equal(s.paidStock[0], 4)
   assert.ok(sleep(s) && morning(s) && game.open())
@@ -359,8 +375,9 @@ test('cancel and suggest recover blocked tutorial layouts, including after reloa
 
 test('last-minute shopper can pay after 9 PM, no admissions during shutdown', () => {
   const g = trading()
-  g.s.minutes = 1259
   assert.ok(g.add(0))
+  run(g, 14)
+  g.s.minutes = 1259
   run(g, 1)
   assert.equal(g.s.status, 'closing')
   assert.ok(!g.add(1))
@@ -400,6 +417,8 @@ test('a busy multi-day store with a rotated counter always drains and balances',
       for (const item of [0, 1]) {
         if (s.stock[item] <= 3) {
           if (!s.reserve[item]) order(s, item)
+          receive(s)
+          collect(s, item)
           refill(s, item)
         }
       }
@@ -408,9 +427,84 @@ test('a busy multi-day store with a rotated counter always drains and balances',
     const d = report(s)
     assert.equal(s.status, 'report')
     assert.equal(s.people.length, 0)
-    assert.ok(d.served > 15)
+    assert.ok(d.served > 6)
     assert.equal(d.change, d.revenue + d.rewards + d.resale - d.capital - d.expenses - d.supplies)
     assert.equal(d.xp, 20 * d.served)
     assert.ok(sleep(s) && morning(s))
   }
+})
+
+test('manual payment rejects duplicate scans, wrong tender and incorrect change after reload', () => {
+  for (const method of ['cash', 'card']) {
+    const g = trading()
+    g.add(0)
+    g.people[0].method = method
+    for (let i = 0; i < 650; i++) g.update(0.05)
+    assert.equal(g.s.sales, 0)
+    assert.ok(!g.pay(method))
+    assert.ok(g.scan())
+    const r = new Simulation(saved(g.s))
+    assert.ok(!r.scan())
+    assert.ok(!r.pay(method === 'cash' ? 'card' : 'cash'))
+    if (method === 'cash') assert.ok(!r.pay('cash', 1))
+    assert.ok(r.pay(method, 80))
+    assert.ok(!r.pay(method, 80))
+    assert.equal(r.s.sales, 1)
+  }
+})
+test('orders, boxes and partial transfers survive reload without duplication', () => {
+  const s = tutorial()
+  s.step = 'done'
+  order(s, 0)
+  run(new Simulation(s), 10)
+  assert.equal(receive(s), 0)
+  const t = saved(s)
+  run(new Simulation(t), 6)
+  assert.equal(receive(t), 1)
+  assert.equal(receive(saved(t)), 0)
+  assert.equal(refill(t, 0), 0)
+  assert.ok(collect(t, 0))
+  assert.equal(refill(t, 0, 1), 1)
+  const u = saved(t)
+  assert.equal(refill(u, 0), 3)
+  assert.equal(refill(u, 0), 0)
+  assert.equal(u.stock[0], 8)
+})
+test('full shop does not trigger instant replacement when one shopper leaves', () => {
+  const g = trading()
+  for (let i = 0; i < 7; i++) g.add(0)
+  g.s.spawnIn = 0
+  g.update(0.05)
+  g.people.pop()
+  g.update(0.05)
+  assert.equal(g.people.length, 6)
+  assert.ok(g.s.spawnIn > 4)
+})
+
+test('two products need distinct scans before one card payment', () => {
+  const g = trading()
+  g.add(0)
+  Object.assign(g.people[0], { method: 'card', wants: 2 })
+  for (let i = 0; i < 600; i++) g.update(0.05)
+  assert.ok(g.scan())
+  assert.ok(!g.pay('card'))
+  const next = new Simulation(saved(g.s))
+  assert.ok(next.scan())
+  assert.ok(!next.scan())
+  assert.ok(next.pay('card'))
+  assert.equal(next.s.stock[0], 2)
+  assert.equal(next.s.daily.revenue, 240)
+})
+
+test('V0.2 migration does not overwrite the old key',()=>{
+ const old=tutorial()
+ delete old.deliveries
+ delete old.box
+ old.version=2
+ const text=JSON.stringify(old)
+ const loaded=readSave({getItem:key=>key==='pet-shop-empire:v2'?text:null}).state
+ assert.equal(loaded.version,3)
+ assert.deepEqual(loaded.stock,old.stock)
+ assert.deepEqual(loaded.furniture,old.furniture)
+ assert.equal(loaded.step,'open')
 })

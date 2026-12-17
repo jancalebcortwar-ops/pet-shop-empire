@@ -1,3 +1,4 @@
+import { jobs } from './jobs.js'
 import '@fontsource/nunito/latin-800.css'
 import '@fontsource/nunito/latin-900.css'
 import './style.css'
@@ -16,7 +17,7 @@ async function start() {
   await document.fonts.load('900 20px Nunito')
   const state = initial()
   const ctx = { playing: false, saved: true, practice: false, existing: false, speed: 1, eco: false }
-  let ui, game, previous, info
+  let work, ui, game, previous, info
   function gesture(action) {
     if (ctx.playing && !sheet.open && advance(state, action)) changed()
   }
@@ -24,6 +25,15 @@ async function start() {
     document.querySelector('canvas'),
     (id) => ui.select(id),
     (x, z) => {
+      if (
+        !state.draft &&
+        ctx.playing &&
+        state.step === 'done' &&
+        !document.body.classList.contains('working')
+      ) {
+        if (game.manual) work.close()
+        world.walk(state, [x, z])
+      }
       if (state.draft && !sheet.open && ctx.playing) {
         Object.assign(state.draft, { x, z })
         changed()
@@ -57,8 +67,11 @@ async function start() {
     span.onanimationend = () => span.remove()
   }
   function event(type, n, p) {
+    if (type === 'waiting') ui.notify('Shopper waiting · Tap Till')
+    if (type === 'left') ui.notify('Shopper ran out of patience')
+    if (type === 'report') work.close()
     if (type === 'sale') {
-      const { x, z } = counterOf(state)
+      const { x, z } = state.furniture.find((f) => f.type === p.lane) ?? counterOf(state)
       world.sparkle(x, z)
       float(x, 2.8, z, '+₱' + n + '  ·  +20 XP')
     } else if (type === 'empty') {
@@ -70,6 +83,7 @@ async function start() {
     if (type === 'report') ui.display('Report')
   }
   function load(next, playing = true) {
+    work?.close()
     sheet.close()
     effects.replaceChildren()
     ctx.playing = playing
@@ -112,6 +126,11 @@ async function start() {
   }
   ui = createUI(state, ctx, {
     changed,
+    warehouse: () => {
+      sheet.close()
+      work.show('B1')
+    },
+    checkout: (f) => work.visit(f),
     menu,
     finish,
     home: () => world.home(),
@@ -144,6 +163,7 @@ async function start() {
       ui.notify('Open for business · Closing at 9 PM')
     },
   })
+  work = jobs(state, world, () => game, changed, ui)
   window.addEventListener('resize', () => {
     if (sheet.open) world.render(game, 0, 0)
   })
@@ -167,6 +187,7 @@ async function start() {
         game.update(Math.min(remaining, 0.05))
         remaining -= 0.05
       }
+      work.draw()
       ui.clock()
       if (time - checkpoint > 4) {
         save()

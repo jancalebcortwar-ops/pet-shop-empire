@@ -11,7 +11,7 @@ export const catalog = {
   puppy: { name: 'Puppy bed', price: 950, small: true, level: 2, home: [-4, 3, 0] },
   bigDog: { name: 'Dog food tower', price: 2600, item: 0, slots: 16, level: 3, home: [-3, -2, 0] },
   bigCat: { name: 'Cat food tower', price: 2600, item: 1, slots: 16, level: 3, home: [1, -2, 0] },
-  express: { name: 'Express counter', price: 4800, till: true, level: 4, home: [2, 2, 0] },
+  express: { name: 'Express counter', price: 4800, till: true, level: 5, home: [2, 2, 0] },
 }
 export const entrance = [-1, 5]
 export const counterOf = (s) => s.furniture.find((f) => catalog[f.type].till)
@@ -42,13 +42,13 @@ export function floor(s, items = s.furniture) {
   const within = ([x, z]) => x >= -5 && x <= maxX && z >= -5 && z <= 5
   const walkable = (p) => within(p) && !blocked.has(key(p))
   const access = []
-  let till
+  const tills = []
   for (const f of items) {
     const def = catalog[f.type]
     const cells = footprint(f)
     if (def.till) {
-      if (till) return { error: 'Only one counter fits the checkout team' }
-      till = f
+      if (tills.some((t) => t.type === f.type)) return { error: 'One register of each type' }
+      tills.push(f)
       cells.push(offset(f)) // cashier needs a separate tile behind the register
     }
     for (const p of cells) {
@@ -86,12 +86,15 @@ export function floor(s, items = s.furniture) {
     return { error: 'Leave a clear aisle to every display and checkout' }
   if (new Set(access.map(key)).size !== access.length) return { error: 'Leave separate service tiles' }
   let queue = []
-  if (till) {
+  const lanes = {},
+    used = new Set()
+  for (const till of tills) {
     const [x, z] = offset(till)
     if (!directions.some(([dx, dz]) => reachable.has(key([x + dx, z + dz]))))
       return { error: 'Leave a way behind the counter' }
     const first = service(till)
-    const free = (p) => walkable(p) && !doorway.has(key(p)) && !access.some((a) => key(a) === key(p))
+    const free = (p) =>
+      walkable(p) && !used.has(key(p)) && !doorway.has(key(p)) && !access.some((a) => key(a) === key(p))
     queue = [first]
     for (let i = 2; i <= 7; i++) {
       const p = offset(till, -i)
@@ -104,8 +107,10 @@ export function floor(s, items = s.furniture) {
       if (free(p) && !queue.some((a) => key(a) === key(p))) queue.push(p)
     }
     if (queue.length < 7) return { error: 'Leave more queuing space' }
+    lanes[till.type] = queue
+    queue.forEach((p) => used.add(key(p)))
   }
-  return { path, queue, walkable }
+  return { path, queue, walkable, lanes, reachable }
 }
 // Reserve just enough capital to replace any missing essential after a sale.
 export function minimumCash(s) {

@@ -17,10 +17,25 @@ export const steps = [
   ['place:till', 'Keep room for the cashier and a queue. Use Suggest for a clear spot.', 'place', 'Place'],
   ['buy:0', 'Order four bags of dog food from Shop. They go into storage.', 'Shop', 'Order'],
   ['buy:1', 'Now order four bags of cat food.', 'Shop', 'Order'],
-  ['refill:0', 'Tap the dog food shelf or Inventory to put the bags on display.', 'Inventory', 'Restock'],
-  ['refill:1', 'Fill the cat food shelf from storage.', 'Inventory', 'Restock'],
+  [
+    'refill:0',
+    'Tap B1. Receive the delivery, collect dog food and carry it to the shelf.',
+    'Inventory',
+    'Restock',
+  ],
+  [
+    'refill:1',
+    'Return to B1. Collect cat food, carry it upstairs and stock the shelf.',
+    'Inventory',
+    'Restock',
+  ],
   ['morning', 'Preparation starts at 6 AM. Jump to opening time at 8 AM.', 'morning', 'To 8 AM'],
-  ['open', 'You’re ready! Open the doors. Customers shop until 9 PM.', 'open', 'Open'],
+  [
+    'open',
+    'You’re ready! Open the doors. Tap Till when shoppers queue. Scan, then take payment.',
+    'open',
+    'Open',
+  ],
 ]
 export const guide = (s) => steps.find(([action]) => action === s.step)
 export function advance(s, action) {

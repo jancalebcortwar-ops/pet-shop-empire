@@ -1,3 +1,4 @@
+import { manage } from './staff.js'
 import {
   products,
   missions,
@@ -47,7 +48,7 @@ export function createUI(s, ctx, actions) {
       <button class="round" data-action="Settings" aria-label="Settings">${icon('settings')}</button>
     </div>
     <button class="round" id="home" data-action="home" aria-label="Center camera">${icon('home')}</button>
-    <div id="hours"></div>`
+    <div id="hours"></div><button id="team" class="chip" data-action="Team">Team</button>`
   $('#dock').innerHTML = `<div id="guide"></div><div id="tools"></div>
     <button class="objective" data-action="Missions"></button>
     <div class="row tiles">${tiles.map((t) => button(t, icon(t.toLowerCase()) + t + '<i></i>')).join('')}</div>`
@@ -162,6 +163,8 @@ export function createUI(s, ctx, actions) {
       return handle(s.status === 'closed' ? 'morning' : 'Report')
     }
     if (guide(s)) return handle(guide(s)[2])
+    const f = s.furniture.find((a) => a.id === id)
+    if (f && catalog[f.type].till && ['open', 'closing'].includes(s.status)) return actions.checkout(f)
     display('fixture:' + id)
   }
   function feedback(message) {
@@ -176,6 +179,12 @@ export function createUI(s, ctx, actions) {
     const [action, num] = value.split(':'),
       i = Number(num)
     const task = ctx.playing && guide(s)
+    if (action === 'Team' && s.step === 'done') return display('Team')
+    if (action === 'staff') {
+      if (!manage(s, i, value.split(':')[2])) return feedback('Assignment unavailable')
+      actions.changed()
+      return display('Team', true)
+    }
     if (action === 'close') return sheet.close()
     if (action === 'Settings' || action === 'New' || action === 'Rename' || action === 'Replay')
       return display(action)
@@ -274,13 +283,10 @@ export function createUI(s, ctx, actions) {
         break
       case 'buy':
       case 'gem':
-        if (order(s, i, action === 'gem')) message = '+4 ' + products[i].name.toLowerCase() + ' in storage'
+        if (order(s, i, action === 'gem')) message = '+4 ' + products[i].name.toLowerCase() + ' ordered · 15s'
         break
-      case 'refill': {
-        const n = refill(s, i)
-        if (n) message = 'Restocked ' + n + ' items'
-        break
-      }
+      case 'refill':
+        return actions.warehouse()
       case 'upgrade':
         if (upgrade(s, i)) message = 'Upgrade complete!'
         break

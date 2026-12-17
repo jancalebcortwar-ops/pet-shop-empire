@@ -1,5 +1,6 @@
 import { initial, needed, capacity, closeTime, saveKey, legacyKey } from './game.js'
 import { catalog, floor, counterOf } from './layout.js'
+import { roles, shifts } from './staff.js'
 import { guide, steps } from './tutorial.js'
 
 const count = (n) => Number.isSafeInteger(n) && n >= 0
@@ -77,13 +78,64 @@ function checkTutorial(s) {
   check(s.furniture.length === expected.length && expected.every((type, i) => s.furniture[i].type === type))
   for (const i of [0, 1]) {
     const stocked = passed('refill:' + i)
-    check(s.stock[i] === (stocked ? 4 : 0) && s.reserve[i] === (passed('buy:' + i) && !stocked ? 4 : 0))
+    check(
+      s.stock[i] +
+        s.reserve[i] +
+        (s.box?.i === i ? s.box.n : 0) +
+        4 * s.deliveries.filter((o) => o.i === i && !o.received).length ===
+        (passed('buy:' + i) ? 4 : 0),
+    )
   }
   check(s.cash >= 10280)
 }
 export function restore(json) {
   const s = JSON.parse(json)
-  check(s?.version === 2 && validName(s.name) && shared.every((k) => count(s[k])))
+  if (s?.version === 2) s.version = 3
+  s.deliveries ??= []
+  s.box ??= null
+  s.staff ??= []
+  s.daily.wages ??= 0
+  s.daily.hiring ??= 0
+  s.daily.paid ??= []
+  const validId = (id) => count(id) && id < 3
+  check(Array.isArray(s.daily.paid) && s.daily.paid.every(validId))
+  check(Array.isArray(s.staff) && new Set(s.staff.map((e) => e.id)).size === s.staff.length)
+  const jobs = new Set()
+  for (const e of s.staff) {
+    check(validId(e.id) && s.level >= roles[e.id][1] && validId(e.shift) && count(e.breakAt))
+    const [start, end] = shifts[e.shift]
+    check(e.breakAt >= start && e.breakAt + 30 <= end)
+    check(e.job === '' || (e.id === 2 ? e.job === 'stock' : ['till', 'express'].includes(e.job)))
+    if (e.job) {
+      check(!jobs.has(e.job))
+      jobs.add(e.job)
+    }
+    check(point([e.x, e.z]) && Array.isArray(e.route) && e.route.every(point) && Number.isFinite(e.timer))
+    check(['off', 'checkout', 'b1', 'pickup', 'carry', 'shelf', 'return'].includes(e.stage))
+    if (e.stage !== 'off') check(e.job && (e.id === 2 ? e.stage !== 'checkout' : e.stage === 'checkout'))
+    check(!!e.box === ['carry', 'shelf'].includes(e.stage))
+    if (e.stage === 'pickup') check(validId(e.target))
+    if (e.box)
+      check(
+        e.id === 2 &&
+          validId(e.box.i) &&
+          count(e.box.n) &&
+          count(e.box.paid) &&
+          e.box.paid <= e.box.n &&
+          e.target === e.box.i,
+      )
+  }
+  check(
+    Array.isArray(s.deliveries) &&
+      s.deliveries.every(
+        (o) =>
+          count(o.i) && o.i < 3 && Number.isFinite(o.left) && o.left >= 0 && bool(o.received) && bool(o.paid),
+      ),
+  )
+  check(
+    !s.box || (count(s.box.i) && s.box.i < 3 && count(s.box.n) && count(s.box.paid) && s.box.paid <= s.box.n),
+  )
+  check([2, 3].includes(s?.version) && validName(s.name) && shared.every((k) => count(s[k])))
   check(
     s.level > 0 && s.xp < needed(s) && s.satisfaction <= 100 && count(s.day) && s.day > 0 && s.minutes < 1440,
   )
@@ -103,7 +155,7 @@ export function restore(json) {
   check(
     s.stock.every((n, i) => n <= capacity(s, i) && s.paidStock[i] <= n && s.paidReserve[i] <= s.reserve[i]),
   )
-  check(s.daily && Object.keys(initial().daily).every((k) => count(s.daily[k])))
+  check(s.daily && Object.keys(initial().daily).every((k) => k === 'paid' || count(s.daily[k])))
   if (s.step !== 'done') checkTutorial(s)
   if (s.draft !== null) {
     const f = s.draft
@@ -147,8 +199,16 @@ export function restore(json) {
   check(
     new Set(s.people.map((p) => p.id)).size === s.people.length && new Set(s.queue).size === s.queue.length,
   )
+  for (const p of queued) {
+    p.lane ??= counterOf(s)?.type
+    check(s.furniture.some((f) => f.type === p.lane && catalog[f.type].till))
+  }
   check(s.queue.length === queued.length && queued.every((p) => s.queue.includes(p.id)))
-  check(s.stock.every((n, i) => queued.filter((p) => p.item === i).length <= n))
+  check(
+    s.stock.every(
+      (n, i) => queued.filter((p) => p.item === i).reduce((sum, p) => sum + (p.units || 1), 0) <= n,
+    ),
+  )
   return s
 }
 
@@ -156,6 +216,8 @@ export function restore(json) {
 export function readSave(storage) {
   const current = storage.getItem(saveKey)
   if (current !== null) return { state: restore(current) }
+  const v2 = storage.getItem('pet-shop-empire:v2')
+  if (v2 !== null) return { state: restore(v2) }
   const old = storage.getItem(legacyKey)
   return old === null ? {} : { state: migrate(old), legacy: true }
 }
