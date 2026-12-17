@@ -1,7 +1,15 @@
 import * as T from 'three'
-import { group, bake, tube } from './geometry.js'
+import { group, bake, tube, box, label } from './geometry.js'
 import { shop, model, extension, signage, door } from './shop.js'
-import { catalog, counterOf, offset as staffTile, previewError } from './layout.js'
+import {
+  floor,
+  service,
+  directions,
+  catalog,
+  counterOf,
+  offset as staffTile,
+  previewError,
+} from './layout.js'
 import { slots, displayUnits } from './game.js'
 import { town } from './town.js'
 import { actor, packet, pose } from './people.js'
@@ -61,6 +69,79 @@ export function createWorld(canvas, select, tile, gesture) {
   const characters = new Map()
   const packets = [0, 1, 2].map((i) => packet(scene, i).removeFromParent())
   const cashier = actor(scene, 0)
+  const player = { x: -1, z: 4, angle: Math.PI, walk: 0, route: [] }
+  const carried = packet(cashier, 0)
+  const item = packet(scene, 0)
+  const second = item.clone()
+  scene.add(second)
+  const terminal = group(scene)
+  box(terminal, -0.95, 1.26, 0, 0.57, 0.1, 0.55, '#26374d')
+  box(terminal, -0.95, 1.32, 0, 0.5, 0.03, 0.08, '#ff3849')
+  box(terminal, 0.95, 1.36, -0.26, 0.47, 0.25, 0.52, '#15465b')
+  box(terminal, 0.95, 1.5, -0.26, 0.39, 0.05, 0.36, '#4becc7')
+  bake(terminal)
+  const basement = group(scene, 0, 32, 0)
+  box(basement, 0, -0.2, 0, 11, 0.4, 9, '#bcab99')
+  box(basement, 0, 1.6, -4.4, 11, 3.2, 0.2, '#367783')
+  label(basement, 0, 2.5, -4.27, 6, 0.83, 'B1  •  WAREHOUSE')
+  for (const x of [-3, 0, 3]) {
+    for (const y of [0.2, 1.35, 2.5]) box(basement, x, y, -1, 2.75, 0.15, 1.4, '#ec9948')
+    for (const dx of [-1, 1]) box(basement, x + dx * 1.3, 1.3, -1, 0.14, 2.6, 1.35, '#225674')
+  }
+  box(basement, 0, -0.6, 0, 95, 0.1, 95, '#33485b')
+  for (let i = 0; i < 3; i++) {
+    box(basement, (i - 1) * 3, 2.65, -0.3, 2.7, 0.53, 0.12, ['#f49c35', '#319ecc', '#cc628e'][i])
+    label(basement, (i - 1) * 3, 2.65, -0.23, 2.25, 0.45, ['DOG FOOD', 'CAT FOOD', 'TOYS'][i])
+  }
+  bake(basement)
+  const van = group(scene)
+  box(van, 0, 0.69, 0, 4, 0.94, 1.96, '#229f94', 0.16)
+  box(van, 0.68, 1.57, 0, 2.82, 1.84, 2, '#ffcb69', 0.12)
+  label(van, 0.68, 1.75, 1.02, 2.5, 0.55, 'DELIVERY')
+  box(van, -1.37, 1.4, 0, 1.15, 1, 1.83, '#365478', 0.14)
+  for (const x of [-1.3, 1.35])
+    for (const z of [-1, 1]) tube(van, x, 0.4, z, 0.41, 0.24, '#243246').rotation.x = Math.PI / 2
+  bake(van, false)
+  const walker = actor(scene, 4)
+  const pass = { x: -22, z: 8, angle: Math.PI / 2, moving: true, walk: 0 }
+
+  const crates = new T.InstancedMesh(new T.BoxGeometry(0.73, 0.87, 0.94), new T.MeshStandardMaterial(), 18)
+  crates.position.y = 32
+  scene.add(crates)
+  let station = null,
+    arrived = null,
+    focus = null
+  const viewCenter = new T.Vector3()
+  const look = new T.Vector3()
+  let scale = 1
+  function walk(s, end, callback) {
+    const map = floor(s)
+    const start = [Math.round(player.x), Math.round(player.z)]
+    try {
+      player.route = [start, ...map.path(start, end)]
+    } catch {
+      return false
+    }
+    arrived = callback
+    return true
+  }
+  function visit(s, f, callback) {
+    const end = catalog[f.type].till ? staffTile(f) : service(f)
+    const done = () => {
+      station = f
+      focus = new T.Vector3(f.x, 0.25, f.z)
+      player.angle = (f.r * Math.PI) / 2 + Math.PI
+      callback()
+    }
+    if (!catalog[f.type].till) return walk(s, end, done)
+    for (const [dx, dz] of directions) {
+      if (walk(s, [end[0] + dx, end[1] + dz], done)) {
+        player.route.push(end)
+        return true
+      }
+    }
+    return false
+  }
   const ray = new T.Raycaster()
   const coin = group(scene)
   tube(coin, 0, 0, 0, 0.15, 0.061, '#ffa900', 1, 16)
@@ -80,14 +161,14 @@ export function createWorld(canvas, select, tile, gesture) {
   let pixelLimit = 1.75,
     slowFrames = 0
   function frame() {
-    const view = span / zoom
+    const view = span / scale
     const shift = displayMenu && width >= 850 && width / height > 1.18 ? -view * 0.178 : 0
     camera.left = -view / 2 + shift
     camera.right = view / 2 + shift
     camera.top = (view * height) / width / 2
     camera.bottom = -camera.top
-    camera.position.copy(center).add(offset)
-    camera.lookAt(center)
+    camera.position.copy(viewCenter).add(offset)
+    camera.lookAt(viewCenter)
     camera.updateProjectionMatrix()
     camera.updateMatrixWorld()
   }
@@ -103,7 +184,13 @@ export function createWorld(canvas, select, tile, gesture) {
   function home(menu = false) {
     displayMenu = menu
     center.set(0, 1.15, 0)
-    zoom = 1
+    zoom = menu ? 1 : 1.24
+    focus = station = arrived = null
+    player.route = []
+    player.x = -1
+    player.z = 4
+    scale = zoom
+    viewCenter.copy(center)
     resize()
   }
   home()
@@ -122,6 +209,24 @@ export function createWorld(canvas, select, tile, gesture) {
     }
   }
   function refresh(s) {
+    let k = 0
+    s.reserve.forEach((n, i) => {
+      for (let j = 0; j < Math.min(n, 6); j++) {
+        crates.setMatrixAt(
+          k,
+          new T.Matrix4().makeTranslation(
+            (i - 1) * 3 + (j % 3) * 0.82 - 0.82,
+            0.73 + Math.floor(j / 3) * 1.15,
+            -1,
+          ),
+        )
+        crates.setColorAt(k++, new T.Color(['#ff9643', '#5cb4f3', '#eb77ac'][i]))
+      }
+    })
+    crates.count = k
+    crates.instanceMatrix.needsUpdate = true
+    if (crates.instanceColor) crates.instanceColor.needsUpdate = true
+    crates.frustumCulled = false
     const open = s.status === 'open'
     if (signKey !== s.name + open) {
       dispose(signs)
@@ -210,9 +315,25 @@ export function createWorld(canvas, select, tile, gesture) {
       slowFrames = 0
       resize()
     }
+    const delivery = game.s.deliveries.find((o) => !o.received)
+    van.visible = !!delivery && delivery.left < 5
+    if (van.visible) van.position.set(3 + delivery.left * 4, -0.45, 10.7)
+    pass.x += dt * 1.72
+    pass.walk += dt * 9
+    if (pass.x > 23) pass.x = -22 - Math.random() * 12
+    pose(walker, pass, time)
+    const below = focus?.y === 33
+    basement.visible = crates.visible = below
+    look.copy(focus || center)
+    if (!displayMenu) {
+      viewCenter.lerp(look, 1 - Math.exp(-dt * 8))
+      if (Math.abs(viewCenter.y - look.y) > 8) viewCenter.copy(look)
+      scale = T.MathUtils.damp(scale, draft ? 1 : focus ? (below ? 1.28 : 2.45) : zoom, 8, dt)
+      frame()
+    }
     if (displayMenu) {
       camera.position.x = center.x + offset.x + Math.sin(time * 0.33) * 2.2
-      camera.lookAt(center)
+      camera.lookAt(viewCenter)
     }
     if (draft) draft.position.y = 0.18 + Math.sin(time * 4.2) * 0.05
     const hour = (game.s.minutes % 1440) / 60
@@ -240,15 +361,51 @@ export function createWorld(canvas, select, tile, gesture) {
       if (Math.abs(p.z - 5.5) < 1.46 && Math.abs(p.x + 0.65) < 1.85) open = true
     }
     const till = counterOf(game.s)
-    cashier.visible = !!till && (['open', 'closing'].includes(game.s.status) || displayMenu)
-    if (cashier.visible) {
-      const [x, z] = staffTile(till)
-      pose(cashier, { x, z, angle: Math.PI + (till.r * Math.PI) / 2 }, time)
+    const next = player.route[0]
+    player.moving = !!next
+    if (next) {
+      const dx = next[0] - player.x,
+        dz = next[1] - player.z,
+        d = Math.hypot(dx, dz),
+        t = Math.min(1, (dt * 5) / (d || 0.001))
+      player.angle = Math.atan2(dx, dz)
+      player.walk += dt * 13
+      player.x += dx * t
+      player.z += dz * t
+      if (t === 1) {
+        player.route.shift()
+        if (!player.route.length) arrived?.()
+      }
     }
-    const focus = game.s.furniture.find((f) => game.s.step === 'refill:' + catalog[f.type].item)
-    guideMarker.hidden = !focus
-    if (focus) {
-      const [x, y] = project(focus.x, 3, focus.z)
+    cashier.visible = !draft
+    pose(
+      cashier,
+      displayMenu ? { x: 3, z: 3, angle: Math.PI } : { ...player, phase: game.s.box ? 'carry' : '' },
+      time,
+    )
+    if (below) cashier.position.set(0, 32, 1)
+    carried.visible = !!game.s.box
+    terminal.visible = item.visible = second.visible = false
+    if (till && station?.id === till.id) {
+      terminal.visible = true
+      terminal.position.set(till.x, 0, till.z)
+      terminal.rotation.y = (till.r * Math.PI) / 2
+      item.visible = !!game.customer
+      const p = game.customer
+      second.visible = p?.units === 2
+      for (const [i, obj] of [item, second].entries()) {
+        const end = terminal.localToWorld(
+          new T.Vector3((p?.scans || 0) > i ? 0.66 : -0.88, 1.63, i ? 0.32 : -0.13),
+        )
+        if (obj.userData.sale !== p?.id) obj.position.copy(end)
+        obj.userData.sale = p?.id
+        obj.position.lerp(end, 1 - Math.exp(-dt * 9))
+      }
+    }
+    const hint = game.s.furniture.find((f) => game.s.step === 'refill:' + catalog[f.type].item)
+    guideMarker.hidden = !hint
+    if (hint) {
+      const [x, y] = project(hint.x, 3, hint.z)
       guideMarker.style.left = x + 'px'
       guideMarker.style.top = y + 'px'
     }
@@ -277,14 +434,23 @@ export function createWorld(canvas, select, tile, gesture) {
   }
   function pick(x, y) {
     ray.setFromCamera({ x: (2 * x) / width - 1, y: 1 - (2 * y) / height }, camera)
+    if (focus) {
+      if ([item, second].some((o) => o.visible && ray.intersectObject(o, true).length))
+        document.querySelector('[data-job=scan]')?.click()
+      return
+    }
     if (draft) {
       const point = ray.ray.intersectPlane(new T.Plane(new T.Vector3(0, 1, 0), 0), new T.Vector3())
-      if (point) tile(Math.round(point.x), Math.round(point.z))
-      return
+      if (point && draft) tile(Math.round(point.x), Math.round(point.z))
+      if (draft) return
     }
     const hit = ray
       .intersectObjects([...fixtures.values(), signs], true)
       .find((h) => !h.object.material.transparent)
+    if (!hit && !focus) {
+      const p = ray.ray.intersectPlane(new T.Plane(new T.Vector3(0, 1, 0), 0), new T.Vector3())
+      if (p) tile(Math.round(p.x), Math.round(p.z))
+    }
     if (hit) select(hit.object.parent.userData.id ?? 'sign')
   }
   const pointers = new Map()
@@ -343,6 +509,17 @@ export function createWorld(canvas, select, tile, gesture) {
   }
   return {
     refresh,
+    walk,
+    visit,
+    basement() {
+      focus = new T.Vector3(0, 33, 0)
+      station = null
+    },
+    exit() {
+      focus = station = arrived = null
+      player.route = []
+    },
+
     graphics: (eco) => {
       pixelLimit = eco ? 1 : 1.75
       resize()

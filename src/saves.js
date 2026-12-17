@@ -77,13 +77,32 @@ function checkTutorial(s) {
   check(s.furniture.length === expected.length && expected.every((type, i) => s.furniture[i].type === type))
   for (const i of [0, 1]) {
     const stocked = passed('refill:' + i)
-    check(s.stock[i] === (stocked ? 4 : 0) && s.reserve[i] === (passed('buy:' + i) && !stocked ? 4 : 0))
+    check(
+      s.stock[i] +
+        s.reserve[i] +
+        (s.box?.i === i ? s.box.n : 0) +
+        4 * s.deliveries.filter((o) => o.i === i && !o.received).length ===
+        (passed('buy:' + i) ? 4 : 0),
+    )
   }
   check(s.cash >= 10280)
 }
 export function restore(json) {
   const s = JSON.parse(json)
-  check(s?.version === 2 && validName(s.name) && shared.every((k) => count(s[k])))
+  if (s?.version === 2) s.version = 3
+  s.deliveries ??= []
+  s.box ??= null
+  check(
+    Array.isArray(s.deliveries) &&
+      s.deliveries.every(
+        (o) =>
+          count(o.i) && o.i < 3 && Number.isFinite(o.left) && o.left >= 0 && bool(o.received) && bool(o.paid),
+      ),
+  )
+  check(
+    !s.box || (count(s.box.i) && s.box.i < 3 && count(s.box.n) && count(s.box.paid) && s.box.paid <= s.box.n),
+  )
+  check([2, 3].includes(s?.version) && validName(s.name) && shared.every((k) => count(s[k])))
   check(
     s.level > 0 && s.xp < needed(s) && s.satisfaction <= 100 && count(s.day) && s.day > 0 && s.minutes < 1440,
   )
@@ -148,7 +167,11 @@ export function restore(json) {
     new Set(s.people.map((p) => p.id)).size === s.people.length && new Set(s.queue).size === s.queue.length,
   )
   check(s.queue.length === queued.length && queued.every((p) => s.queue.includes(p.id)))
-  check(s.stock.every((n, i) => queued.filter((p) => p.item === i).length <= n))
+  check(
+    s.stock.every(
+      (n, i) => queued.filter((p) => p.item === i).reduce((sum, p) => sum + (p.units || 1), 0) <= n,
+    ),
+  )
   return s
 }
 
@@ -156,6 +179,8 @@ export function restore(json) {
 export function readSave(storage) {
   const current = storage.getItem(saveKey)
   if (current !== null) return { state: restore(current) }
+  const v2 = storage.getItem('pet-shop-empire:v2')
+  if (v2 !== null) return { state: restore(v2) }
   const old = storage.getItem(legacyKey)
   return old === null ? {} : { state: migrate(old), legacy: true }
 }

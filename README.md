@@ -1,8 +1,17 @@
-# PET SHOP EMPIRE V0.2 · Build Your Own Business
+# PET SHOP EMPIRE V0.3 · Hands-on checkout and stocking preview
 
 Start with ₱15,000, 20 gems and an empty neighborhood shop. Name it, arrange the aisles and open for customers. Your first business day begins at 6 AM.
 
-<img src="docs/menu.jpg" alt="Main menu" width="29%"> <img src="docs/build.jpg" alt="Placing the first dog food shelf" width="29%"> <img src="docs/gameplay.jpg" alt="Trading with customers in the shop" width="29%">
+## Play the preview
+
+Tap a floor tile to walk. Drag to pan, pinch to zoom and use the crosshair to reset. The game keeps running during workstation tasks. Settings and other dialogs pause it.
+
+- **Deliveries** · Order packs of four in Shop. Close the panel for the 15-second simulation countdown. Open B1 and receive arrived boxes. Pending and carried items reserve storage.
+- **Stocking** · Select a product in B1, then tap Carry to walk to its shelf. Place one unit or stock the whole box. Exit to change jobs. You can return leftovers in B1.
+- **Checkout** · Tap Till to walk behind the counter. Scan each unit, confirm the simulated card charge or select the exact peso change. Clear corrects a mistake. A scanned sale stays pending when you exit. Return to finish payment before ending the day.
+- **Queues** · Visitors approach from the sidewalk and can leave without buying. Counter upgrades add patience time for manual service.
+
+This preview focuses on the first two V0.3 milestones. It retains V0.2 expansion and has no employee automation, cleaning or security tasks, upper-floor businesses, monetization or music. The basement is a separate 3D pickup view. Stock is pooled per product. Shoppers may still intersect on shared paths.
 
 ## Run locally
 
@@ -20,7 +29,7 @@ Open the printed Vite URL with the path `/pet-shop-empire/`. To try Android Chro
 1. Choose **New Game** and enter a shop name. Use **Settings → Rename store** later to update your 3D sign.
 2. Follow the guide. Drag to pan, pinch or scroll to zoom and tap the crosshair to recenter. The guided camera buttons are alternatives for one-handed play.
 3. Use **Build** to place a dog food shelf, a cat food shelf and a register. Tap a floor tile and rotate the preview. Green means the spot is usable. Red shows a conflict. **Suggest** finds a free spot. Only **Place** charges you.
-4. Order both foods in **Shop** and transfer the supplies to your displays in **Inventory**. The first fixtures and stock cost ₱4,720 together. That leaves ₱10,280.
+4. Order both foods in **Shop** and receive and carry them through **B1**. The first fixtures and stock cost ₱4,720 together. That leaves ₱10,280.
 5. Skip preparation to 8 AM and tap **Open shop**. The clock pauses during the guide, placement, dialogs and hidden tabs. During play it runs at four game minutes per second at 1×. Use the speed button for 4×.
 6. Watch for the inventory alert. Keep ordering and restocking throughout the day. Lunch and evening bring more visitors. Arrivals taper from 8 PM and stop at 9 PM. Customers already inside can still finish their purchases.
 7. After the last shopper leaves, review the report. Choose **Renovate** to keep managing the closed store. Reopen the report to **End Day** and sleep until 6 AM. Open manually each morning.
@@ -44,7 +53,7 @@ Buying stock reduces cash immediately. Its peso cost enters profit only when the
 
 Progress is stored in localStorage on the current browser and origin. Orders, layout changes, tutorial steps, payments and rewards save immediately. Periodic and page-hide snapshots include the clock, shoppers, pending routes and checkout order. There is no offline income or cloud sync.
 
-**Continue Game** requires a valid save. V0.1 players can continue with their old balance, products, fixtures, upgrades, level, missions and clock. Their shop comes back closed with the east wing available. A new daily ledger starts at the imported balance. V0.1 did not track acquisition cost, so imported inventory uses the standard peso cost. Existing over-capacity reserves are retained. The old `pet-shop-empire:v1` entry stays untouched. V0.2 writes to `pet-shop-empire:v2` and asks before replacing a save. An unreadable save disables Continue and is not overwritten automatically.
+**Continue Game** requires a valid save. V0.1 players can continue with their old balance, products, fixtures, upgrades, level, missions and clock. Their shop comes back closed with the east wing available. A new daily ledger starts at the imported balance. V0.1 did not track acquisition cost, so imported inventory uses the standard peso cost. Existing over-capacity reserves are retained. The old `pet-shop-empire:v1` entry stays untouched. V0.3 also reads V0.2 saves, writes separately to `pet-shop-empire:v3` and asks before replacing a save. An unreadable save disables Continue and is not overwritten automatically.
 
 ## Verification and GitHub Pages
 

@@ -162,6 +162,8 @@ export function createUI(s, ctx, actions) {
       return handle(s.status === 'closed' ? 'morning' : 'Report')
     }
     if (guide(s)) return handle(guide(s)[2])
+    const f = s.furniture.find((a) => a.id === id)
+    if (f && catalog[f.type].till && ['open', 'closing'].includes(s.status)) return actions.checkout(f)
     display('fixture:' + id)
   }
   function feedback(message) {
@@ -274,13 +276,10 @@ export function createUI(s, ctx, actions) {
         break
       case 'buy':
       case 'gem':
-        if (order(s, i, action === 'gem')) message = '+4 ' + products[i].name.toLowerCase() + ' in storage'
+        if (order(s, i, action === 'gem')) message = '+4 ' + products[i].name.toLowerCase() + ' ordered · 15s'
         break
-      case 'refill': {
-        const n = refill(s, i)
-        if (n) message = 'Restocked ' + n + ' items'
-        break
-      }
+      case 'refill':
+        return actions.warehouse()
       case 'upgrade':
         if (upgrade(s, i)) message = 'Upgrade complete!'
         break

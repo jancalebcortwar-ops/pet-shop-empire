@@ -1,6 +1,7 @@
 import { icon } from './icons.js'
 import {
   products,
+  occupied,
   names,
   missions,
   needed,
@@ -14,7 +15,7 @@ import {
   needsSample,
   sellError,
 } from './game.js'
-import { catalog, counterOf, minimumCash, storage, total, refund, renovating, wingCost } from './layout.js'
+import { catalog, counterOf, minimumCash, storage, refund, renovating, wingCost } from './layout.js'
 import { guide } from './tutorial.js'
 export const money = (value) => (value < 0 ? '−' : '') + '₱' + Math.abs(value).toLocaleString('en-US')
 export const button = (action, text, disabled = false, style = '') =>
@@ -34,12 +35,12 @@ function improve(s, i) {
   if (!owned) return wide('Build', 'Build first', 'plain')
   const desc =
     i === 3
-      ? `Checkout time · ${Number(checkTime(s).toFixed(2))}s`
+      ? `Queue patience · +${Math.round((3.5-checkTime(s))*15)}s`
       : `${capacity(s, i)} slots · ${money(price(s, i))} per sale`
   return (
     tip(desc) +
     (l < 3
-      ? `<div class="actions"><span>${i === 3 ? 'Faster service' : '+4 per shelf, +₱35'}</span>
+      ? `<div class="actions"><span>${i === 3 ? 'More patience' : '+4 per shelf, +₱35'}</span>
     ${button('upgrade:' + i, s.level < l + 2 ? 'Level ' + (l + 2) : 'Upgrade ' + money(cost), !canUpgrade(s, i))}</div>`
       : tip('Fully upgraded'))
   )
@@ -52,12 +53,12 @@ function stock(s, i) {
   return (
     tip(`On shelf <b>${n}/${max}</b> · In storage <b>${r}</b>`) +
     meter(n, max) +
-    `<div class="actions">${button('refill:' + i, n === max ? 'Shelf full' : !r ? 'No supplies' : 'Restock +' + Math.min(max - n, r), !r || n === max)}${button('Shop', 'Order', false, 'plain')}</div>`
+    `<div class="actions">${button('refill:' + i, n === max ? 'Shelf full' : !r ? 'Visit B1' : 'Restock +' + Math.min(max - n, r), n === max)}${button('Shop', 'Order', false, 'plain')}</div>`
   )
 }
 function supply(s, i) {
   const cost = products[i].cost * 4,
-    full = total(s.reserve) + 4 > storage(s)
+    full = occupied(s) + 4 > storage(s)
   return `<div class="actions">${button('buy:' + i, '+4 for ' + money(cost), full || s.cash < cost)}
     ${button('gem:' + i, '+4 for ' + icon('gems') + ' 2', s.step !== 'done' || full || s.gems < 2, 'blue')}</div>`
 }
@@ -224,7 +225,7 @@ export function panel(name, s, ctx) {
       title = d.name
       if (i < 3) body += card('Inventory', stock(s, i))
       if (i !== undefined) body += card('Category upgrade · Tier ' + (s.upgrades[i] + 1), improve(s, i))
-      if (d.storage) body += tip(total(s.reserve) + ' / ' + storage(s) + ' storage slots used')
+      if (d.storage) body += tip(occupied(s) + ' / ' + storage(s) + ' storage slots used')
       const error = sellError(s, f)
       body +=
         `<div class="actions">${button('move:' + id, 'Move / rotate', !renovating(s), 'blue')}${button('Sell:' + id, 'Sell ' + money(refund(f)), !!error, 'plain')}</div>` +
@@ -232,12 +233,12 @@ export function panel(name, s, ctx) {
     }
   } else if (['Shop', 'Inventory', 'Upgrades'].includes(name)) {
     const help = {
-      Shop: money(s.cash) + ' · ' + s.gems + ' gems. Buy supplies, then refill in Inventory.',
+      Shop: money(s.cash) + ' · ' + s.gems + ' gems. Delivery takes 15 active seconds. Receive in B1.',
       Inventory: 'Keep shelves stocked to keep customers happy.',
       Upgrades: 'Upgrade all displays of a category together. New tiers unlock at levels 2, 3 and 4.',
     }
     body = tip(guide(s)?.[1] || help[name])
-    if (name !== 'Upgrades') body += row('Storage', total(s.reserve) + ' / ' + storage(s))
+    if (name !== 'Upgrades') body += row('Storage', occupied(s) + ' / ' + storage(s))
     if (needsSample(s) && name !== 'Upgrades') body += wide('sample', 'Free supplier sample · 2 units', '')
     for (const [i, text] of names.entries()) {
       if (name !== 'Upgrades' && i === 3) continue
@@ -253,7 +254,7 @@ export function panel(name, s, ctx) {
         name === 'Shop' ? supply(s, i) : name === 'Inventory' ? stock(s, i) : improve(s, i),
       )
     }
-    if (name === 'Shop' && total(s.reserve) + 4 > storage(s))
+    if (name === 'Shop' && occupied(s) + 4 > storage(s))
       body += tip('Storage full. Restock from Inventory or build a storage rack.')
     if (name === 'Shop' && !guide(s)) body += wide('Inventory', 'Open inventory')
     if (name === 'Upgrades') body += wide('Expand', 'East wing · Level 3')
