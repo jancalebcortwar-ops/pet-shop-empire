@@ -19,6 +19,8 @@ export const defs =
 const star =
   'M32 4 Q35 4 41 20 L57 22 Q64 23 58 30 L47 41 L50 56 Q51 63 44 59 L32 52 L18 59 Q12 62 14 54 L17 41 L5 29 Q0 23 8 22 L23 20 Q29 4 32 4Z'
 const icons = {
+  build:
+    '<path d="M7 24L32 6L57 24V54H7Z" fill="url(#gwood)" stroke="#924423"/><path d="M19 59L12 52L41 19L49 27Z" fill="url(#gsky)" stroke="#20588b"/><path d="M29 12L38 3L60 25L51 34Z" fill="url(#gsun)" stroke="#994a20"/><path d="M36 12L51 27" stroke="#fff0af"/>',
   level: `<path d="${star}" fill="url(#gsky)" stroke="white" stroke-width="5"/><path d="${star}" fill="none" stroke="#2367bc" stroke-width="2"/>`,
   star: `<path d="${star}" fill="url(#gsun)" stroke="#df8420"/>`,
   cash: `<circle cx="32" cy="33" r="28" fill="#f39514" stroke="#c17012"/><circle cx="32" cy="30" r="27" fill="url(#gsun)" stroke="#ffcc39"/><circle cx="32" cy="30" r="20" fill="#ffb212" stroke="#e68d00"/><path d="M25 45V16H34C46 16 46 33 34 33H25M18 22H47M18 27H47" fill="none" stroke-width="4" stroke="#fff8b0"/><path d="M11 18Q17 7 30 6" fill="none" stroke="#fff8c2" stroke-width="4"/>`,

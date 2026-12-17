@@ -7,14 +7,33 @@
       content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no"
     />
     <meta name="theme-color" content="#168c92" />
-    <title>PET SHOP EMPIRE · Business Simulator V0.1</title>
+    <title>PET SHOP EMPIRE · Build Your Own Business · V0.2</title>
     <link rel="icon" href="./paw.svg" type="image/svg+xml" />
   </head>
-  <body>
+  <body class="menu">
     <canvas
       id="world"
       aria-label="Pet shop. Drag to move, pinch to zoom, tap a shelf or the register to manage it."
     ></canvas>
+    <main id="menu">
+      <div id="brand">
+        <div class="logo"><img src="./paw.svg" alt="" />PET SHOP<br /><strong>EMPIRE</strong></div>
+        <h1>Build Your Own Business</h1>
+      </div>
+      <div class="start">
+        <button data-action="New" class="new"><span>+</span> New Game</button>
+        <button data-action="Continue" class="continue" disabled>
+          <svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20">
+            <path d="M4 2L22 12L4 22Z" fill="currentColor" />
+          </svg>
+          Continue Game
+        </button>
+        <div id="saveInfo"></div>
+        <button data-action="Settings" class="options">Settings</button>
+        <small>BUSINESS SIMULATOR &nbsp; • &nbsp; V0.2</small>
+      </div>
+    </main>
+    <button data-action="Inventory" aria-label="Restock highlighted shelf" hidden id="pointer">▼</button>
     <header id="hud"></header>
     <nav id="dock" aria-label="Store management"></nav>
     <div id="effects"></div>
@@ -22,9 +41,9 @@
     <dialog id="sheet"></dialog>
     <div id="loader">
       <div class="logo"><img src="./paw.svg" alt="" />PET SHOP<br /><strong>EMPIRE</strong></div>
-      <h1>Business Simulator <small>V0.1</small></h1>
+      <h1>Build Your Own Business <small>V0.2</small></h1>
       <div class="track"><i></i></div>
-      <p>Opening your shop…</p>
+      <p>Getting the keys…</p>
     </div>
     <script type="module" src="./src/main.js"></script>
   </body>

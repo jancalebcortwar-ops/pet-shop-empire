@@ -1,10 +1,12 @@
 import * as T from 'three'
 import { group, bake, tube } from './geometry.js'
-import { shop, counter, shelf, door } from './shop.js'
+import { shop, model, extension, signage, door } from './shop.js'
+import { catalog, counterOf, offset as staffTile, previewError } from './layout.js'
+import { slots, displayUnits } from './game.js'
 import { town } from './town.js'
 import { actor, packet, pose } from './people.js'
 
-export function createWorld(canvas, select) {
+export function createWorld(canvas, select, tile, gesture) {
   const renderer = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: 'low-power' })
   renderer.shadowMap.enabled = true
   renderer.shadowMap.type = T.PCFShadowMap
@@ -29,9 +31,33 @@ export function createWorld(canvas, select) {
   const warm = new T.Color(0xfff6ee),
     cool = new T.Color(0x829fea)
   const bulbs = town(scene)
-  const store = shop(scene)
+  shop(scene)
   const doors = [door(scene, -1), door(scene, 1)]
-  const fixtures = []
+  const fixtures = new Map()
+  let signs,
+    wing,
+    draft,
+    signKey,
+    wide,
+    displayMenu = false
+  const grid = new T.GridHelper(11, 11, 0x31778c, 0x31778c)
+  grid.material.transparent = true
+  grid.material.opacity = 0.58
+  grid.position.y = 0.105
+  const footprint = new T.Mesh(
+    new T.BoxGeometry(1, 0.055, 1),
+    new T.MeshBasicMaterial({ transparent: true, opacity: 0.8 }),
+  )
+  const arrow = new T.Mesh(new T.ConeGeometry(0.33, 0.62, 3), footprint.material)
+  arrow.rotation.x = Math.PI / 2
+  const marker = group(scene)
+  marker.add(footprint, arrow)
+  scene.add(grid)
+  const lamp = new T.PointLight(0xffbc56, 0, 6, 1.6)
+  scene.add(lamp)
+  let burstX = 0,
+    burstZ = 0
+  const guideMarker = document.querySelector('#pointer')
   const characters = new Map()
   const packets = [0, 1, 2].map((i) => packet(scene, i).removeFromParent())
   const cashier = actor(scene, 0)
@@ -55,8 +81,9 @@ export function createWorld(canvas, select) {
     slowFrames = 0
   function frame() {
     const view = span / zoom
-    camera.left = -view / 2
-    camera.right = view / 2
+    const shift = displayMenu && width >= 850 && width / height > 1.18 ? -view * 0.178 : 0
+    camera.left = -view / 2 + shift
+    camera.right = view / 2 + shift
     camera.top = (view * height) / width / 2
     camera.bottom = -camera.top
     camera.position.copy(center).add(offset)
@@ -73,7 +100,8 @@ export function createWorld(canvas, select) {
     frame()
     renderer.shadowMap.needsUpdate = true
   }
-  function home() {
+  function home(menu = false) {
+    displayMenu = menu
     center.set(0, 1.15, 0)
     zoom = 1
     resize()
@@ -82,25 +110,95 @@ export function createWorld(canvas, select) {
   window.addEventListener('resize', resize)
   canvas.addEventListener('webglcontextrestored', resize)
 
+  function dispose(g) {
+    if (!g) return
+    g.removeFromParent()
+    for (const mesh of g.children) {
+      mesh.geometry.dispose()
+      if (mesh.material.userData.label) {
+        mesh.material.map.dispose()
+        mesh.material.dispose()
+      } else if (mesh.material.userData.preview) mesh.material.dispose()
+    }
+  }
   function refresh(s) {
-    for (let i = 0; i < 4; i++) {
-      const key = [s.upgrades[i], s.stock[i]].join()
-      const old = fixtures[i]
-      if (old?.name === key) continue
-      if (old) {
-        old.removeFromParent()
-        for (const mesh of old.children) {
-          mesh.geometry.dispose()
-          if (mesh.material.userData.label) {
-            mesh.material.map.dispose()
-            mesh.material.dispose()
+    const open = s.status === 'open'
+    if (signKey !== s.name + open) {
+      dispose(signs)
+      signs = signage(scene, s.name, open)
+      signKey = s.name + open
+    }
+    if (wide !== s.expanded) {
+      dispose(wing)
+      wing = extension(scene, s.expanded)
+      wide = s.expanded
+    }
+    for (const [id, g] of fixtures) {
+      if (!s.furniture.some((f) => f.id === id)) {
+        dispose(g)
+        fixtures.delete(id)
+      }
+    }
+    const units = displayUnits(s)
+    for (const f of s.furniture) {
+      const def = catalog[f.type],
+        i = def.item
+      let fraction = 0
+      if (def.slots) {
+        const n = slots(s, f)
+        fraction = units.get(f.id) / n
+      }
+      const key = [f.type, fraction, s.upgrades[i ?? 3]].join()
+      let g = fixtures.get(f.id)
+      if (g?.name !== key) {
+        dispose(g)
+        g = model(scene, f, s, fraction)
+        g.name = key
+        g.userData.id = f.id
+        fixtures.set(f.id, g)
+      }
+      g.position.set(f.x, 0.012, f.z)
+      g.rotation.y = (f.r * Math.PI) / 2
+      g.visible = f.id !== s.draft?.id
+    }
+    const f = s.draft
+    grid.visible = marker.visible = !!f
+    if (draft && draft.name !== f?.type) {
+      dispose(draft)
+      draft = null
+    }
+    if (f) {
+      if (!draft) {
+        draft = model(scene, f, s)
+        draft.name = f.type
+        for (const mesh of draft.children) {
+          mesh.castShadow = false
+          if (!mesh.material.transparent) {
+            mesh.material = new T.MeshBasicMaterial({
+              transparent: true,
+              opacity: 0.62,
+              depthWrite: false,
+              depthTest: false,
+            })
+            mesh.material.userData.preview = true
+            mesh.renderOrder = 3
           }
         }
       }
-      const g = i === 3 ? counter(scene, s) : shelf(scene, i, s)
-      g.name = key
-      fixtures[i] = g
+      draft.position.set(f.x, 0.13, f.z)
+      draft.rotation.y = (f.r * Math.PI) / 2
+      marker.position.set(f.x, 0.14, f.z)
+      marker.rotation.y = draft.rotation.y
+      footprint.scale.x = catalog[f.type].small ? 1 : 3
+      arrow.position.z = catalog[f.type].till ? -1 : 1
+      arrow.rotation.x = (arrow.position.z * Math.PI) / 2
+      const tint = previewError(s) ? 0xff3344 : 0x12cf64
+      footprint.material.color.set(tint)
+      for (const m of draft.children) if (m.material.userData.preview) m.material.color.set(tint)
     }
+    const bulb = s.furniture.find((f) => f.type === 'lamp')
+    lamp.visible = !!bulb
+    if (bulb) lamp.position.set(bulb.x, 1.65, bulb.z)
     renderer.shadowMap.needsUpdate = true
   }
 
@@ -112,6 +210,11 @@ export function createWorld(canvas, select) {
       slowFrames = 0
       resize()
     }
+    if (displayMenu) {
+      camera.position.x = center.x + offset.x + Math.sin(time * 0.33) * 2.2
+      camera.lookAt(center)
+    }
+    if (draft) draft.position.y = 0.18 + Math.sin(time * 4.2) * 0.05
     const hour = (game.s.minutes % 1440) / 60
     const day = T.MathUtils.smoothstep(hour, 5, 7) * (1 - T.MathUtils.smoothstep(hour, 17, 20))
     bulbs.color.setRGB(1, 0.82 + day * 0.1, 0.36 + day * 0.21)
@@ -119,9 +222,10 @@ export function createWorld(canvas, select) {
     sky.intensity = 0.89 + day * 0.91
     sun.intensity = 0.16 + day * 2.04
     light.intensity = (1 - day) * 46
+    lamp.intensity = 2 + (1 - day) * 8
     let open = false
     for (const [p, g] of characters) {
-      if (p.done) {
+      if (p.done || !game.people.includes(p)) {
         g.removeFromParent()
         characters.delete(p)
       }
@@ -135,7 +239,19 @@ export function createWorld(canvas, select) {
       pose(characters.get(p), p, time)
       if (Math.abs(p.z - 5.5) < 1.46 && Math.abs(p.x + 0.65) < 1.85) open = true
     }
-    pose(cashier, { x: 2.84, z: 3, angle: 3.02 }, time)
+    const till = counterOf(game.s)
+    cashier.visible = !!till && (['open', 'closing'].includes(game.s.status) || displayMenu)
+    if (cashier.visible) {
+      const [x, z] = staffTile(till)
+      pose(cashier, { x, z, angle: Math.PI + (till.r * Math.PI) / 2 }, time)
+    }
+    const focus = game.s.furniture.find((f) => game.s.step === 'refill:' + catalog[f.type].item)
+    guideMarker.hidden = !focus
+    if (focus) {
+      const [x, y] = project(focus.x, 3, focus.z)
+      guideMarker.style.left = x + 'px'
+      guideMarker.style.top = y + 'px'
+    }
     cashier.children[3].rotation.x = game.queue.length ? -0.8 + Math.sin(time * 7) * 0.3 : 0
     doors.forEach((g, i) => {
       g.position.x = T.MathUtils.damp(g.position.x, -0.65 + (i ? 1 : -1) * (open ? 1.94 : 0.7), 12, dt)
@@ -145,9 +261,9 @@ export function createWorld(canvas, select) {
       particles.forEach((c, i) => {
         c.visible = burst < 1
         c.position.set(
-          3 + Math.sin(i * 5) * burst,
+          burstX + Math.sin(i * 5) * burst,
           1.8 + burst * (7 + i * 0.12 - 8 * burst),
-          1.6 + Math.cos(i * 5) * burst,
+          burstZ + Math.cos(i * 5) * burst,
         )
         c.rotation.set(1.1 + i, burst * 10 + i, 0.5)
       })
@@ -161,10 +277,15 @@ export function createWorld(canvas, select) {
   }
   function pick(x, y) {
     ray.setFromCamera({ x: (2 * x) / width - 1, y: 1 - (2 * y) / height }, camera)
-    const hit = ray.intersectObjects(fixtures, true).find((h) => !h.object.material.transparent)
-    if (hit) return select(fixtures.indexOf(hit.object.parent))
-    const point = ray.intersectObject(store).find((h) => !h.object.material.transparent)?.point
-    if (point && point.x > 2.25 && point.z < -3) select(4)
+    if (draft) {
+      const point = ray.ray.intersectPlane(new T.Plane(new T.Vector3(0, 1, 0), 0), new T.Vector3())
+      if (point) tile(Math.round(point.x), Math.round(point.z))
+      return
+    }
+    const hit = ray
+      .intersectObjects([...fixtures.values(), signs], true)
+      .find((h) => !h.object.material.transparent)
+    if (hit) select(hit.object.parent.userData.id ?? 'sign')
   }
   const pointers = new Map()
   let tap = null
@@ -175,6 +296,7 @@ export function createWorld(canvas, select) {
   function magnify(factor) {
     zoom = T.MathUtils.clamp(zoom * factor, 0.8, 2.65)
     frame()
+    if (Math.abs(factor - 1) > 0.002) gesture('zoom')
   }
   canvas.onwheel = (e) => {
     e.preventDefault()
@@ -205,6 +327,7 @@ export function createWorld(canvas, select) {
       center.z = T.MathUtils.clamp(center.z + dx * Math.sin(a) - b * Math.cos(a), -7, 7)
       pointers.set(e.pointerId, { x, y })
       frame()
+      gesture('pan')
     }
   }
   canvas.onpointerup = (e) => {
@@ -220,10 +343,22 @@ export function createWorld(canvas, select) {
   }
   return {
     refresh,
+    graphics: (eco) => {
+      pixelLimit = eco ? 1 : 1.75
+      resize()
+    },
     render,
     home,
     project,
-    sparkle: () => {
+    panHelp: () => {
+      center.x += 0.75
+      frame()
+      gesture('pan')
+    },
+    zoomHelp: () => magnify(1.15),
+    sparkle: (x, z) => {
+      burstX = x
+      burstZ = z
       burst = 0
     },
   }

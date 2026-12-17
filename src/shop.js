@@ -1,5 +1,6 @@
 import { group, box, ball, tube, label, shadow, glass, bake } from './geometry.js'
-import { products, capacity } from './game.js'
+import { products } from './game.js'
+import { catalog } from './layout.js'
 
 const teal = '#129d9a',
   deep = '#166072',
@@ -128,7 +129,7 @@ function walls(g) {
   box(sign, 0, 0, 0, 6.13, 1.55, 0.4, deep, 0.19)
   box(sign, 0, 0, 0.16, 6.01, 1.43, 0.26, cream, 0.128)
   box(sign, 0, 0, 0.26, 5.86, 1.27, 0.24, teal, 0.115)
-  label(sign, 0.65, 0, 0.398, 4.21, 1.08, 'PET SHOP')
+
   ball(sign, -2.26, 0, 0.38, 1.43, 1.43, 0.36, coral)
   paw(sign, -2.26, 0, 0.58, 1.04, white)
 }
@@ -153,26 +154,6 @@ function crate(g, x, y, z, w = 1) {
   for (let i = 0; i < 4; i++) box(b, -0.41 + i * 0.058, 0.46, 0.494, 0.034, 0.15, 0.01, deep)
 }
 
-function stockroom(g) {
-  box(g, 2.22, 1.56, -4.3, 0.17, 3.12, 2.25, oak)
-  box(g, 2.22, 3.15, -4.3, 0.26, 0.12, 2.31, wood)
-  box(g, 2.22, 1.54, -3.19, 0.22, 3.08, 0.1, wood)
-  box(g, 2.32, 1.88, -4.2, 0.08, 1.34, 1.1, wood)
-  box(g, 2.37, 1.88, -4.2, 0.055, 1.18, 0.94, cream)
-  const poster = group(g, 2.42, 1.88, -4.2, Math.PI / 2)
-  paw(poster, 0, 0, 0, 0.74, coral)
-  box(g, 3.86, 2.78, -5.29, 2.45, 0.68, 0.16, wood, 0.08)
-  label(g, 3.86, 2.78, -5.2, 2.14, 0.54, 'STOCK')
-  shadow(g, 3.9, -4, 5, 4)
-  crate(g, 3.05, 0, -4.79)
-  crate(g, 3.05, 0.9, -4.79)
-  crate(g, 4.35, 0, -4.79)
-  crate(g, 4.4, 0.9, -4.86, 0.84)
-  crate(g, 4.65, 0, -3.68, 0.91)
-  box(g, 4.68, 0.49, -3.07, 1.56, 0.98, 0.19, teal)
-  box(g, 4.68, 1.02, -3.07, 1.6, 0.11, 0.24, oak)
-}
-
 const palettes = [
   ['#fa6534', '#ffac1e', '#d73328', '#ff8730'],
   ['#448eea', '#5bd1ce', '#8755d6', '#3398c9'],
@@ -186,12 +167,10 @@ function bag(g, x, y, z, c) {
   ball(b, 0, 0.38, 0.202, 0.34, 0.32, 0.035, cream)
   paw(b, 0, 0.38, 0.23, 0.222, '#753f36')
 }
-export function shelf(parent, i, s) {
-  const level = s.upgrades[i],
-    color = trim[level],
+function shelf(parent, i, level, fraction) {
+  const color = trim[level],
     w = i === 2 ? 3.22 : 3.12
-  const g =
-    i === 2 ? group(parent, -4.79, 0, -0.45, Math.PI / 2) : group(parent, products[i].spot[0], 0, -4.78)
+  const g = group(parent)
   const rows = level ? 3 : 2,
     h = 0.9 * rows + 0.35
   shadow(g, 0, 0.41, w * 1.6, 2.4)
@@ -205,7 +184,7 @@ export function shelf(parent, i, s) {
     for (let k = -1; k <= 1; k++) box(g, k * 0.91, y, 0.52, 0.31, 0.105, 0.03, white)
     const n = level > 1 ? 5 : 4
     for (let k = 0; k < n; k++) {
-      if (j * n + k >= Math.ceil((s.stock[i] * n * rows) / capacity(s, i))) break
+      if (j * n + k >= Math.ceil(fraction * n * rows)) break
       const x = ((k - (n - 1) / 2) * 2.73) / n
       const c = palettes[i][(k + 2 * j) % 4]
       if (i !== 2) bag(g, x, y + 0.075, 0.14, c)
@@ -229,9 +208,8 @@ export function shelf(parent, i, s) {
   return bake(g)
 }
 
-export function counter(parent, s) {
-  const level = s.upgrades[3]
-  const g = group(parent, 3.08, 0, 1.79)
+function counter(parent, level) {
+  const g = group(parent)
   shadow(g, 0, 0, 4.95, 2.6)
   box(g, 0, 0.55, 0, 3.15, 1.1, 1.05, trim[level], 0.09)
   for (let i = -6; i <= 6; i++) box(g, i * 0.228, 0.51, 0.525, 0.145, 0.91, 0.025, level ? gold : oak)
@@ -253,7 +231,7 @@ export function counter(parent, s) {
 }
 
 function puppy(g) {
-  const p = group(g, -3.95, 0, 2.86, 0.89)
+  const p = group(g, 0, 0, 0, 0.4)
   shadow(p, 0, 0, 3.2, 2.9)
   ball(p, 0, 0.17, 0, 2.1, 0.44, 1.81, coral)
   ball(p, 0, 0.32, 0, 1.78, 0.3, 1.53, '#ffc78e')
@@ -277,14 +255,79 @@ function puppy(g) {
 export function shop(parent) {
   const g = group(parent)
   walls(g)
-  stockroom(g)
-  plant(g, 4.7, 0, 4.61, 1.19)
-  plant(g, -4.76, 0, -4.58, 1.3)
-  puppy(g)
-  const rug = group(g, -0.68, 0.025, 0.11)
-  rug.rotation.x = -Math.PI / 2
-  ball(rug, 0, 0, 0, 4.04, 4.04, 0.04, '#e17047')
-  ball(rug, 0, 0, 0.016, 3.86, 3.86, 0.042, '#ffb04e')
-  paw(rug, 0, 0, 0.037, 2.29, cream)
   return bake(g)
+}
+
+export function signage(parent, name, isOpen) {
+  const g = group(parent)
+  label(g, -0.45, 4.65, -4.88, 4.21, 1.08, name.toUpperCase())
+  const plate = group(g, 2.06, 1.12, 5.59)
+  box(plate, 0, 0, 0, 2.1, 0.76, 0.15, cream, 0.07)
+  box(plate, 0, 0, 0.07, 1.98, 0.64, 0.11, isOpen ? '#169b62' : '#ea503e', 0.04)
+  label(plate, 0, 0, 0.136, 1.79, 0.53, isOpen ? 'OPEN' : 'CLOSED')
+  return bake(g)
+}
+
+export function extension(parent, expanded) {
+  const g = group(parent)
+  if (expanded) {
+    const rug = group(g, -0.68, 0.024, 0.11)
+    rug.rotation.x = -Math.PI / 2
+    ball(rug, 0, 0, 0, 4.04, 4.04, 0.04, '#e17047')
+    ball(rug, 0, 0, 0.016, 3.86, 3.86, 0.042, '#ffb04e')
+    paw(rug, 0, 0, 0.037, 2.29, cream)
+  } else {
+    for (let z = -5; z <= 5; z++) {
+      box(g, 4.45, 0.014, z, 1.89, 0.026, 0.99, '#d7aa83')
+      box(g, 3.58, 0.036, z, 0.11, 0.024, 0.63, cream)
+    }
+    const decal = group(g, 4.51, 0.052, 0, Math.PI / 2)
+    decal.rotation.order = 'YXZ'
+    decal.rotation.x = -Math.PI / 2
+    label(decal, 0, 0, 0, 4.7, 0.65, 'EXPAND • LV 3')
+  }
+  return bake(g)
+}
+
+export function model(parent, f, s, fraction = 0) {
+  const def = catalog[f.type]
+  let g
+  if (def.slots) {
+    const tier = Math.min(3, s.upgrades[def.item] + (def.slots > 8 ? 1 : 0))
+    g = shelf(parent, def.item, tier, fraction)
+    g.scale.set(0.86, g.scale.y, 0.8)
+  } else if (def.till) {
+    g = counter(parent, Math.min(3, s.upgrades[3] + (f.type === 'express' ? 1 : 0)))
+    g.scale.set(0.86, 1, 0.72)
+  } else {
+    g = group(parent)
+    if (f.type === 'plant') plant(g, 0, 0, 0, 0.72)
+    if (f.type === 'puppy') {
+      puppy(g)
+      g.scale.setScalar(0.49)
+    }
+    if (f.type === 'lamp') {
+      shadow(g, 0, 0, 1.15, 1.15)
+      tube(g, 0, 0.08, 0, 0.35, 0.16, deep)
+      tube(g, 0, 1, 0, 0.068, 1.9, gold)
+      tube(g, 0, 2, 0, 0.45, 0.62, '#ffce64', 0.57)
+      tube(g, 0, 1.71, 0, 0.46, 0.06, coral)
+      ball(g, 0, 1.72, 0, 0.4, 0.41, 0.4, '#fff6c8')
+      ball(g, 0, 2.35, 0, 0.16, 0.16, 0.16, deep)
+    }
+    if (f.type === 'rack') {
+      shadow(g, 0, 0, 4, 1.55)
+      for (const x of [-1.36, 1.36]) box(g, x, 1.35, 0, 0.13, 2.7, 0.8, teal)
+      for (const y of [0.14, 1.03, 1.92]) {
+        box(g, 0, y, 0, 2.88, 0.12, 0.86, oak)
+        for (const x of [-0.84, 0, 0.84]) crate(g, x, y + 0.06, 0, 0.72)
+      }
+      box(g, 0, 2.71, 0, 2.8, 0.37, 0.6, wood, 0.07)
+      label(g, 0, 2.71, 0.31, 1.85, 0.38, 'STORAGE')
+    }
+    bake(g)
+  }
+  g.position.set(f.x, 0.012, f.z)
+  g.rotation.y = (f.r * Math.PI) / 2
+  return g
 }
