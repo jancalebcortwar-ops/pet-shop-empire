@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no"
+    />
+    <meta name="theme-color" content="#168c92" />
+    <title>PET SHOP EMPIRE · Business Simulator V0.1</title>
+    <link rel="icon" href="./paw.svg" type="image/svg+xml" />
+  </head>
+  <body>
+    <canvas
+      id="world"
+      aria-label="Pet shop. Drag to move, pinch to zoom, tap a shelf or the register to manage it."
+    ></canvas>
+    <header id="hud"></header>
+    <nav id="dock" aria-label="Store management"></nav>
+    <div id="effects"></div>
+    <div id="toast" role="status"></div>
+    <dialog id="sheet"></dialog>
+    <div id="loader">
+      <div class="logo"><img src="./paw.svg" alt="" />PET SHOP<br /><strong>EMPIRE</strong></div>
+      <h1>Business Simulator <small>V0.1</small></h1>
+      <div class="track"><i></i></div>
+      <p>Opening your shop…</p>
+    </div>
+    <script type="module" src="./src/main.js"></script>
+  </body>
+</html>
